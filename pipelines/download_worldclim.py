@@ -101,36 +101,50 @@ def main(
             zip_path = RAW_DIR / f"wc2.1_30s_{var}.zip"
             _download(url, zip_path)
 
-    # Распаковка делается всегда (если есть zip и нет распакованной папки),
-    # независимо от --skip-download.
-    typer.echo("==> Распаковка")
+    # Распаковка + обработка каждой переменной по очереди, чтобы пиковое
+    # требование к диску было минимальным: после успешной обработки переменной
+    # удаляем и .zip, и распакованную директорию.
+    typer.echo("==> Распаковка и обрезка")
     for var in ARCHIVES:
         zip_path = RAW_DIR / f"wc2.1_30s_{var}.zip"
         unzip_dir = RAW_DIR / var
-        if not zip_path.exists():
-            continue
-        if not unzip_dir.exists() or not any(unzip_dir.iterdir()):
+
+        # 1. Распаковываем если папки нет и есть .zip
+        if zip_path.exists() and (not unzip_dir.exists() or not any(unzip_dir.iterdir())):
             typer.echo(f"  ⤷ {zip_path.name} → {unzip_dir.name}/")
             _unzip(zip_path, unzip_dir)
+            # Сразу удаляем zip — он больше не нужен.
+            try:
+                zip_path.unlink()
+                typer.echo(f"  ✗ удалил {zip_path.name}")
+            except OSError:
+                pass
 
-    typer.echo("==> Обрезка по bbox и конверсия в COG")
-    # tavg / prec: 12 файлов на переменную (по месяцам)
-    for var in ("tavg", "prec"):
-        src_dir = RAW_DIR / var
-        for src in sorted(src_dir.glob(f"wc2.1_30s_{var}_*.tif")):
-            month = src.stem.rsplit("_", 1)[-1]
-            dst = PROCESSED_DIR / f"{var}_{month}.tif"
-            typer.echo(f"  • {src.name} → {dst.name}")
-            _crop_to_cog(src, dst)
-    # bio: оставляем только bio4 и bio15
-    bio_dir = RAW_DIR / "bio"
-    for src in sorted(bio_dir.glob("wc2.1_30s_bio_*.tif")):
-        idx = src.stem.rsplit("_", 1)[-1]
-        if f"bio_{idx}" not in KEEP_BIO:
+        if not unzip_dir.exists():
             continue
-        dst = PROCESSED_DIR / f"bio_{idx}.tif"
-        typer.echo(f"  • {src.name} → {dst.name}")
-        _crop_to_cog(src, dst)
+
+        # 2. Конвертируем нужные tif в COG
+        if var in ("tavg", "prec"):
+            for src in sorted(unzip_dir.glob(f"wc2.1_30s_{var}_*.tif")):
+                month = src.stem.rsplit("_", 1)[-1]
+                dst = PROCESSED_DIR / f"{var}_{month}.tif"
+                typer.echo(f"  • {src.name} → {dst.name}")
+                _crop_to_cog(src, dst)
+        elif var == "bio":
+            for src in sorted(unzip_dir.glob("wc2.1_30s_bio_*.tif")):
+                idx = src.stem.rsplit("_", 1)[-1]
+                if f"bio_{idx}" not in KEEP_BIO:
+                    continue
+                dst = PROCESSED_DIR / f"bio_{idx}.tif"
+                typer.echo(f"  • {src.name} → {dst.name}")
+                _crop_to_cog(src, dst)
+
+        # 3. После успешной обработки переменной — удаляем распакованные tif
+        try:
+            shutil.rmtree(unzip_dir)
+            typer.echo(f"  ✗ удалил {unzip_dir.name}/")
+        except OSError:
+            pass
 
     typer.echo("==> Готово.")
     total_mb = sum(p.stat().st_size for p in PROCESSED_DIR.glob("*.tif")) / 1e6
