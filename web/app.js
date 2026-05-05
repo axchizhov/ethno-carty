@@ -1,0 +1,784 @@
+// ethno-carty frontend: MapLibre + PMTiles + KDE-heatmap по культурам + климатограф
+
+// Палитра по культуре. Если культура не в списке — серый.
+const CULTURE_COLORS = {
+  east_slavs_rus:    { rgb: '31,120,180',  label: 'Древнерусское государство' },
+  scandinavians:     { rgb: '255,190,11',  label: 'Скандинавы' },
+  byzantines:        { rgb: '106,61,154',  label: 'Византия' },
+  khazars:           { rgb: '230,57,70',   label: 'Хазары' },
+  volga_bulgars:     { rgb: '255,127,0',   label: 'Волжские булгары' },
+  pechenegs:         { rgb: '251,154,153', label: 'Печенеги' },
+  finno_ugric_west:  { rgb: '27,158,119',  label: 'Финно-угры (запад)' },
+  finno_ugric_east:  { rgb: '102,166,30',  label: 'Финно-угры (восток)' },
+  balts:             { rgb: '178,223,138', label: 'Балты' },
+  bulgarians:        { rgb: '140,81,10',   label: 'Болгары' },
+  west_slavs:        { rgb: '202,178,214', label: 'Западные славяне' },
+  magyars:           { rgb: '217,95,2',    label: 'Мадьяры' },
+  samanids:          { rgb: '231,41,138',  label: 'Саманиды' },
+  turks_uigurs:      { rgb: '117,112,179', label: 'Тюрки Семиречья' },
+  khwarezm:          { rgb: '56,108,176',  label: 'Хорезм' },
+};
+const FALLBACK_COLOR = { rgb: '136,136,136', label: '?' };
+
+function colorOf(cultureId) {
+  return (CULTURE_COLORS[cultureId] || FALLBACK_COLOR);
+}
+
+// 1. PMTiles protocol для MapLibre
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
+
+// 2. Карта
+const map = new maplibregl.Map({
+  container: 'map',
+  style: './style.json',
+  center: [40, 58],
+  zoom: 3.5,
+  maxZoom: 10,
+  minZoom: 1,
+  hash: true,
+});
+map.addControl(new maplibregl.NavigationControl(), 'top-right');
+map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+// Стрелки клавиатуры используются для переключения эпох, не для панорамирования карты.
+map.keyboard.disable();
+
+// 3. Состояние UI
+let currentEra = 'kievan_rus';   // в russia-хронологии
+let currentLayer = 'tavg_01';
+let currentChronology = 'russia';
+let chronologies = [];
+let eras = [];
+let regions = [];
+const enabledCultures = new Set(Object.keys(CULTURE_COLORS));
+let aiPolygonsVisible = false;
+let nomadicVisible = false;
+let regionsVisible = false;
+let geographyVisible = true;
+let geographyClickable = false;
+let bordersVisible = false;
+let osmHistoricVisible = false;
+
+const GEOGRAPHY_CLICK_LAYERS = [
+  'geography-rivers',
+  'geography-lakes',
+  'geography-cities',
+  'geography-marine',
+  'geography-mountain',
+  'geography-desert',
+  'geography-plateau',
+  'geography-lowland',
+  'geography-tundra',
+];
+
+const GEO_TYPE_LABELS = {
+  river:    'Река',
+  lake:     'Озеро',
+  city:     'Современный город',
+  marine:   'Море / залив / пролив',
+  mountain: 'Горы',
+  desert:   'Пустыня',
+  plateau:  'Плоскогорье',
+  lowland:  'Низменность / равнина / долина',
+  tundra:   'Тундра',
+  peninsula: 'Полуостров / мыс',
+  island:   'Остров',
+  coast:    'Побережье',
+  geoarea:  'Геоисторическая область',
+};
+
+const NOMADIC_LAYERS = [
+  'nomadic-summer',
+  'nomadic-summer-outline',
+  'nomadic-winter',
+  'nomadic-winter-outline',
+  'nomadic-seasonal-route',
+  'nomadic-directional-route',
+  'nomadic-directional-arrows',
+];
+
+const eraSelect = document.getElementById('era-select');
+const chronologySelect = document.getElementById('chronology-select');
+const chronologyDesc = document.getElementById('chronology-desc');
+const layerSelect = document.getElementById('layer-select');
+const eraDesc = document.getElementById('era-desc');
+const eraDates = document.getElementById('era-dates');
+const cultureList = document.getElementById('culture-list');
+const showAiPolygons = document.getElementById('show-ai-polygons');
+const showNomadic = document.getElementById('show-nomadic');
+const showRegions = document.getElementById('show-regions');
+const showGeography = document.getElementById('show-geography');
+const geoClickable = document.getElementById('geo-clickable');
+const showBorders = document.getElementById('show-borders');
+const showOsmHistoric = document.getElementById('show-osm-historic');
+
+// 4. Загрузка хронологий и эпох с бэкенда
+async function loadChronologies() {
+  try {
+    const res = await fetch('/chronologies');
+    chronologies = await res.json();
+  } catch {
+    chronologies = [];
+  }
+  chronologySelect.innerHTML = '';
+  for (const c of chronologies) {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.name_ru;
+    if (c.id === currentChronology) opt.selected = true;
+    chronologySelect.appendChild(opt);
+  }
+  rebuildEraSelect();
+}
+
+function rebuildEraSelect() {
+  const c = chronologies.find(x => x.id === currentChronology);
+  if (!c) {
+    eras = [];
+    chronologyDesc.textContent = '';
+    return;
+  }
+  eras = c.eras || [];
+  chronologyDesc.textContent = c.description_ru || '';
+  // Если текущая эпоха не в новой хронологии — берём первую "историческую" (date_start ≥ 0).
+  if (!eras.find(e => e.id === currentEra)) {
+    const hist = eras.find(e => (e.date_start ?? 0) >= 0) || eras[0];
+    if (hist) currentEra = hist.id;
+  }
+  eraSelect.innerHTML = '';
+  for (const e of eras) {
+    const opt = document.createElement('option');
+    opt.value = e.id;
+    opt.textContent = e.name_ru;
+    if (e.id === currentEra) opt.selected = true;
+    eraSelect.appendChild(opt);
+  }
+  updateEraDesc();
+}
+
+async function loadRegions() {
+  // Регионы загружаются для подписи region_id в попапе поселения и для слоя на карте.
+  try {
+    const res = await fetch('/regions');
+    regions = await res.json();
+  } catch {
+    regions = [];
+  }
+}
+
+function formatYear(y) {
+  if (y < 0) return `${-y} BCE`;
+  return `${y} CE`;
+}
+
+function updateEraDesc() {
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return;
+  eraDesc.textContent = e.description_ru || '';
+  eraDates.innerHTML = `<strong>${formatYear(e.date_start)} — ${formatYear(e.date_end)}</strong>`;
+}
+
+// 5. Heatmap-слои на каждую культуру
+function addHeatmapLayers() {
+  const eraFilter = eraIntersectionFilter();
+  // beforeId: вставляем heatmap'ы под слой settlements, чтобы точки были сверху
+  for (const [cultureId, info] of Object.entries(CULTURE_COLORS)) {
+    const layerId = `heat-${cultureId}`;
+    if (map.getLayer(layerId)) continue;
+    map.addLayer({
+      id: layerId,
+      type: 'heatmap',
+      source: 'vectors',
+      'source-layer': 'settlements',
+      filter: ['all', ['==', ['get', 'culture_id'], cultureId], eraFilter],
+      paint: {
+        'heatmap-weight': 1,
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 1, 9, 3],
+        'heatmap-color': [
+          'interpolate', ['linear'], ['heatmap-density'],
+          0,   `rgba(${info.rgb}, 0)`,
+          0.2, `rgba(${info.rgb}, 0.30)`,
+          0.5, `rgba(${info.rgb}, 0.55)`,
+          1.0, `rgba(${info.rgb}, 0.85)`
+        ],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 25, 9, 70],
+        'heatmap-opacity': 0.65,
+      },
+    }, 'settlements');
+  }
+}
+
+function eraIntersectionFilter() {
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return ['literal', true];
+  // era_id_compat позволяет старым каталогам (era_id=era_b) попадать в эпоху
+  // без проверки дат — для backward-compat курированных файлов.
+  const compatList = e.era_id_compat || [];
+  const eraIdMatch = ['in', ['get', 'era_id'], ['literal', [e.id, ...compatList]]];
+  return ['any',
+    eraIdMatch,
+    ['all',
+      ['has', 'date_start'],
+      ['has', 'date_end'],
+      ['<=', ['to-number', ['get', 'date_start']], e.date_end],
+      ['>=', ['to-number', ['get', 'date_end']], e.date_start],
+    ],
+  ];
+}
+
+// 6. Применение фильтров после смены эпохи / культур
+function applyFilters() {
+  const eraFilter = eraIntersectionFilter();
+  for (const cultureId of Object.keys(CULTURE_COLORS)) {
+    const layerId = `heat-${cultureId}`;
+    if (!map.getLayer(layerId)) continue;
+    const visible = enabledCultures.has(cultureId);
+    map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+    map.setFilter(layerId, ['all', ['==', ['get', 'culture_id'], cultureId], eraFilter]);
+  }
+  // Точки поселений — фильтруем по эпохе и по выбранным культурам.
+  const cultureSetFilter = ['in', ['get', 'culture_id'], ['literal', [...enabledCultures]]];
+  if (map.getLayer('settlements')) {
+    map.setFilter('settlements', ['all', eraFilter, cultureSetFilter]);
+    map.setFilter('settlements-labels', ['all', eraFilter, cultureSetFilter]);
+    // Раскраска кружков по культуре
+    map.setPaintProperty('settlements', 'circle-color',
+      ['match', ['get', 'culture_id'],
+        ...Object.entries(CULTURE_COLORS).flatMap(([k, v]) => [k, `rgb(${v.rgb})`]),
+        '#888'
+      ]
+    );
+  }
+  // AI-полигоны
+  if (map.getLayer('ai-polygon-fill')) {
+    map.setFilter('ai-polygon-fill', eraFilter);
+    map.setFilter('ai-polygon-outline', eraFilter);
+    const v = aiPolygonsVisible ? 'visible' : 'none';
+    map.setLayoutProperty('ai-polygon-fill', 'visibility', v);
+    map.setLayoutProperty('ai-polygon-outline', 'visibility', v);
+  }
+  // Кочевые маршруты: для каждого подслоя свой тип объекта (nomadic_layer);
+  // плюс общий фильтр по эпохе и по выбранным культурам.
+  const nomadicCultureFilter = ['in', ['get', 'culture_id'], ['literal', [...enabledCultures]]];
+  const NOMADIC_LAYER_TYPE = {
+    'nomadic-summer': 'summer_pasture',
+    'nomadic-summer-outline': 'summer_pasture',
+    'nomadic-winter': 'winter_pasture',
+    'nomadic-winter-outline': 'winter_pasture',
+    'nomadic-seasonal-route': 'seasonal_route',
+    'nomadic-directional-route': 'directional_route',
+    'nomadic-directional-arrows': 'directional_route',
+  };
+  for (const layerId of NOMADIC_LAYERS) {
+    if (!map.getLayer(layerId)) continue;
+    const typeFilter = ['==', ['get', 'nomadic_layer'], NOMADIC_LAYER_TYPE[layerId]];
+    map.setFilter(layerId, ['all', typeFilter, eraFilter, nomadicCultureFilter]);
+    map.setLayoutProperty(layerId, 'visibility', nomadicVisible ? 'visible' : 'none');
+  }
+  // Слой регионов
+  for (const lid of ['regions-fill', 'regions-outline', 'regions-labels']) {
+    if (!map.getLayer(lid)) continue;
+    map.setLayoutProperty(lid, 'visibility', regionsVisible ? 'visible' : 'none');
+  }
+  // Слой современной географии
+  const geoLayers = [
+    'geography-marine',
+    'geography-mountain', 'geography-mountain-outline',
+    'geography-desert', 'geography-plateau',
+    'geography-lowland', 'geography-lowland-outline',
+    'geography-tundra',
+    'geography-physical-labels',
+    'geography-lakes',
+    'geography-rivers', 'geography-river-arrows', 'geography-river-labels',
+    'geography-cities', 'geography-city-labels',
+  ];
+  for (const lid of geoLayers) {
+    if (!map.getLayer(lid)) continue;
+    map.setLayoutProperty(lid, 'visibility', geographyVisible ? 'visible' : 'none');
+  }
+}
+
+// 7. Список культур в боковой панели (чекбоксы с цветными метками)
+function buildCultureList() {
+  cultureList.innerHTML = '';
+  for (const [cid, info] of Object.entries(CULTURE_COLORS)) {
+    const id = `cb-${cid}`;
+    const row = document.createElement('label');
+    row.className = 'culture-row';
+    row.innerHTML = `
+      <input type="checkbox" id="${id}" ${enabledCultures.has(cid) ? 'checked' : ''}>
+      <span class="swatch" style="background:rgb(${info.rgb})"></span>
+      <span>${info.label}</span>
+    `;
+    row.querySelector('input').addEventListener('change', (e) => {
+      if (e.target.checked) enabledCultures.add(cid);
+      else enabledCultures.delete(cid);
+      applyFilters();
+    });
+    cultureList.appendChild(row);
+  }
+}
+
+function setAllCultures(enabled) {
+  enabledCultures.clear();
+  if (enabled) for (const cid of Object.keys(CULTURE_COLORS)) enabledCultures.add(cid);
+  for (const cid of Object.keys(CULTURE_COLORS)) {
+    const cb = document.getElementById(`cb-${cid}`);
+    if (cb) cb.checked = enabled;
+  }
+  applyFilters();
+}
+
+document.getElementById('cultures-all').addEventListener('click', () => setAllCultures(true));
+document.getElementById('cultures-none').addEventListener('click', () => setAllCultures(false));
+
+// 8. Климатический слой
+async function applyClimateLayer() {
+  const layerId = 'climate-overlay';
+  const sourceId = 'climate-source';
+  const status = document.getElementById('layer-status');
+  if (map.getLayer(layerId)) map.removeLayer(layerId);
+  if (map.getSource(sourceId)) map.removeSource(sourceId);
+  status.textContent = 'проверяю слой…';
+  status.className = 'layer-status checking';
+  try {
+    const r = await fetch(`/pmtiles/${currentLayer}.pmtiles`, { method: 'HEAD' });
+    if (!r.ok) {
+      status.textContent = `⚠ ${currentLayer}.pmtiles ещё не построен — запустите pipelines/download_worldclim + build_pmtiles_raster`;
+      status.className = 'layer-status missing';
+      return;
+    }
+    map.addSource(sourceId, {
+      type: 'raster',
+      url: `pmtiles:///pmtiles/${currentLayer}.pmtiles`,
+      tileSize: 256,
+    });
+    const beforeLayer = map.getLayer('ai-polygon-fill') ? 'ai-polygon-fill' : 'settlements';
+    map.addLayer({
+      id: layerId,
+      type: 'raster',
+      source: sourceId,
+      paint: { 'raster-opacity': 0.50 },
+    }, beforeLayer);
+    status.textContent = '✓ слой подложен';
+    status.className = 'layer-status ok';
+  } catch (err) {
+    status.textContent = '⚠ сервер не отвечает';
+    status.className = 'layer-status missing';
+  }
+}
+
+eraSelect.addEventListener('change', () => {
+  currentEra = eraSelect.value;
+  updateEraDesc();
+  applyFilters();
+});
+
+chronologySelect.addEventListener('change', () => {
+  currentChronology = chronologySelect.value;
+  rebuildEraSelect();
+  applyFilters();
+});
+
+// Стрелки ←/→ переключают эпохи. Esc сбрасывает выбор и подсветку.
+// Игнорируем когда фокус в input/select/textarea.
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+
+  if (e.key === 'Escape') {
+    if (currentGeoPopup) {
+      currentGeoPopup.remove();   // его close-обработчик сбросит highlight
+      currentGeoPopup = null;
+    } else {
+      clearGeoHighlight();
+    }
+    // Закрываем все остальные открытые попапы (settlement, ai, nomadic и т. д.)
+    document.querySelectorAll('.maplibregl-popup').forEach(el => {
+      const closeBtn = el.querySelector('.maplibregl-popup-close-button');
+      if (closeBtn) closeBtn.click();
+    });
+    // Климатограф тоже скрываем
+    const cg = document.getElementById('climatograph');
+    if (cg) cg.style.display = 'none';
+    e.preventDefault();
+    return;
+  }
+
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (!eras.length) return;
+  const idx = eras.findIndex(x => x.id === currentEra);
+  if (idx < 0) return;
+  const next = e.key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(eras.length - 1, idx + 1);
+  if (next === idx) return;
+  currentEra = eras[next].id;
+  eraSelect.value = currentEra;
+  updateEraDesc();
+  applyFilters();
+  e.preventDefault();
+});
+layerSelect.addEventListener('change', () => {
+  currentLayer = layerSelect.value;
+  document.getElementById('koppen-legend').style.display =
+    currentLayer === 'koppen' ? 'block' : 'none';
+  applyClimateLayer();
+});
+showAiPolygons.addEventListener('change', () => {
+  aiPolygonsVisible = showAiPolygons.checked;
+  applyFilters();
+});
+showNomadic.addEventListener('change', () => {
+  nomadicVisible = showNomadic.checked;
+  applyFilters();
+});
+showRegions.addEventListener('change', () => {
+  regionsVisible = showRegions.checked;
+  applyFilters();
+});
+showGeography.addEventListener('change', () => {
+  geographyVisible = showGeography.checked;
+  applyFilters();
+});
+
+showBorders.addEventListener('change', () => {
+  bordersVisible = showBorders.checked;
+  for (const lid of ['geography-borders-halo', 'geography-borders', 'geography-country-labels']) {
+    if (map.getLayer(lid)) {
+      map.setLayoutProperty(lid, 'visibility', bordersVisible ? 'visible' : 'none');
+    }
+  }
+});
+
+showOsmHistoric.addEventListener('change', () => {
+  osmHistoricVisible = showOsmHistoric.checked;
+  if (map.getLayer('osm-historic')) {
+    map.setLayoutProperty('osm-historic', 'visibility', osmHistoricVisible ? 'visible' : 'none');
+  }
+});
+
+map.on('click', 'osm-historic', (e) => {
+  const f = e.features[0];
+  const p = f.properties || {};
+  const name = p.name_ru || p.name || '(без названия)';
+  const typeLabel = p.historic === 'fort' ? 'Крепость / городище' : 'Археологический памятник';
+  const wikiUrl = (p.wikidata)
+    ? `https://www.wikidata.org/wiki/${p.wikidata}`
+    : (p.wikipedia ? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wikipedia.replace(/^[a-z]+:/, ''))}`
+       : (p.name ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(p.name)}` : null));
+  const dates = (p.start_date || p.end_date)
+    ? `<div class="meta">${p.start_date || '?'} — ${p.end_date || '?'}</div>` : '';
+  const html = `
+    <div class="popup-content">
+      <h3>${name}</h3>
+      <div class="meta">${typeLabel} <span class="muted">(OSM ${p.osm_id || ''})</span></div>
+      ${dates}
+      ${p.description ? `<div>${p.description}</div>` : ''}
+      ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank" rel="noopener">Открыть в Wikipedia →</a></div>` : ''}
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'osm-historic', () => map.getCanvas().style.cursor = 'pointer');
+map.on('mouseleave', 'osm-historic', () => map.getCanvas().style.cursor = '');
+
+function clearGeoHighlight() {
+  for (const lid of ['geography-highlight-fill', 'geography-highlight-line', 'geography-highlight-circle']) {
+    if (map.getLayer(lid)) map.setFilter(lid, ['==', ['get', 'name'], '__none__']);
+  }
+}
+
+function setGeoHighlight(name, geoType) {
+  if (!name) {
+    clearGeoHighlight();
+    return;
+  }
+  const baseFilter = ['==', ['get', 'name'], name];
+  // Fill: только для полигональных типов
+  if (map.getLayer('geography-highlight-fill')) {
+    map.setFilter('geography-highlight-fill', ['all',
+      baseFilter,
+      ['in', ['get', 'geo_type'],
+        ['literal', ['lake', 'marine', 'mountain', 'desert', 'plateau', 'lowland', 'tundra', 'peninsula', 'island', 'geoarea']]]
+    ]);
+  }
+  // Line: реки + обводка тех же полигонов
+  if (map.getLayer('geography-highlight-line')) {
+    map.setFilter('geography-highlight-line', ['all',
+      baseFilter,
+      ['in', ['get', 'geo_type'],
+        ['literal', ['river', 'lake', 'marine', 'mountain', 'desert', 'plateau', 'lowland', 'tundra', 'peninsula', 'island', 'geoarea', 'coast']]]
+    ]);
+  }
+  // Circle: для городов
+  if (map.getLayer('geography-highlight-circle')) {
+    map.setFilter('geography-highlight-circle', ['all',
+      baseFilter,
+      ['==', ['get', 'geo_type'], 'city']
+    ]);
+  }
+}
+
+function featureBboxArea(f) {
+  const g = f.geometry;
+  if (!g) return Infinity;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const visit = (coords, depth) => {
+    if (depth === 0) {
+      const [x, y] = coords;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    } else {
+      for (const sub of coords) visit(sub, depth - 1);
+    }
+  };
+  const t = g.type;
+  if (t === 'Polygon') visit(g.coordinates, 2);
+  else if (t === 'MultiPolygon') visit(g.coordinates, 3);
+  else if (t === 'LineString') visit(g.coordinates, 1);
+  else if (t === 'MultiLineString') visit(g.coordinates, 2);
+  else if (t === 'Point') return 0; // точка — самый "specific"
+  else return Infinity;
+  return (maxX - minX) * (maxY - minY);
+}
+
+let currentGeoPopup = null;
+
+function geographyPopup(e, picked) {
+  const f = picked || (e.features && e.features[0]);
+  if (!f) return;
+  const p = f.properties || {};
+  const name = p.name_ru || p.name || '';
+  const displayName = name || '(без названия)';
+  const typeLabel = GEO_TYPE_LABELS[p.geo_type] || p.geo_type || '';
+  const featCla = p.featurecla ? ` <span class="muted">(${p.featurecla})</span>` : '';
+  let extra = '';
+  if (p.geo_type === 'city' && p.pop_max) {
+    extra += `<div class="meta">Население: ~${Number(p.pop_max).toLocaleString('ru-RU')}</div>`;
+  }
+  if (p.adm0name) {
+    extra += `<div class="meta">${p.adm0name}</div>`;
+  }
+  const wikiUrl = name
+    ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
+    : null;
+  const html = `
+    <div class="popup-content">
+      <h3>${displayName}</h3>
+      <div class="meta">${typeLabel}${featCla}</div>
+      ${extra}
+      ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank" rel="noopener">Открыть в Wikipedia →</a></div>` : ''}
+    </div>`;
+  // Закрываем предыдущий гео-popup, но БЕЗ срабатывания clearGeoHighlight,
+  // иначе только что установленная подсветка нового объекта тут же сбросится.
+  if (currentGeoPopup) {
+    currentGeoPopup._replacing = true;
+    currentGeoPopup.remove();
+  }
+  setGeoHighlight(p.name, p.geo_type);
+  const popup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  popup.on('close', () => {
+    if (popup._replacing) return;        // нас заменяют новым — подсветку оставит он
+    clearGeoHighlight();
+    if (currentGeoPopup === popup) currentGeoPopup = null;
+  });
+  currentGeoPopup = popup;
+}
+
+// Единый click-обработчик: ищет все features под курсором среди гео-слоёв,
+// выбирает самый "specific" (с наименьшим bbox) — чтобы вложенные полигоны
+// (Малый Кавказ внутри Кавказа) перекрывали родительский.
+map.on('click', (e) => {
+  if (!geographyClickable) return;
+  // Сначала проверяем, был ли клик по поселению/AI/кочевьям — там свои handlers,
+  // дадим им сработать и не перебиваем.
+  const priorityLayers = ['settlements', 'osm-historic', 'ai-polygon-fill',
+                          'nomadic-summer', 'nomadic-winter',
+                          'nomadic-seasonal-route', 'nomadic-directional-route'];
+  const priorityHits = map.queryRenderedFeatures(e.point, { layers: priorityLayers.filter(l => map.getLayer(l)) });
+  if (priorityHits.length) return;
+
+  const layers = GEOGRAPHY_CLICK_LAYERS.filter(l => map.getLayer(l));
+  const hits = map.queryRenderedFeatures(e.point, { layers });
+  if (!hits.length) return;
+  // Самый малый по bbox — наиболее specific
+  let best = hits[0];
+  let bestArea = featureBboxArea(best);
+  for (let i = 1; i < hits.length; i++) {
+    const a = featureBboxArea(hits[i]);
+    if (a < bestArea) {
+      best = hits[i];
+      bestArea = a;
+    }
+  }
+  geographyPopup(e, best);
+});
+
+// Курсор pointer при наведении на гео-объект (когда clickable включён)
+for (const lid of GEOGRAPHY_CLICK_LAYERS) {
+  map.on('mouseenter', lid, () => {
+    if (geographyClickable) map.getCanvas().style.cursor = 'pointer';
+  });
+  map.on('mouseleave', lid, () => {
+    if (geographyClickable) map.getCanvas().style.cursor = '';
+  });
+}
+
+geoClickable.addEventListener('change', () => {
+  geographyClickable = geoClickable.checked;
+});
+
+// 9. Попапы поселений и AI-полигонов
+map.on('click', 'settlements', (e) => {
+  const f = e.features[0];
+  const p = f.properties;
+  const c = colorOf(p.culture_id);
+  const region = regions.find(r => r.region_id === p.region_id);
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name_ru || p.name || '(без названия)'}</h3>
+      <div class="meta">
+        <span class="culture-tag" style="background:rgb(${c.rgb})"></span>
+        ${c.label}${region ? ` · ${region.name_ru}` : ''}
+      </div>
+      <div class="meta">${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}</div>
+      ${p.pop_estimate ? `<div class="meta">Население: ~${p.pop_estimate} (${p.pop_estimate_quality || 'estimate'})</div>` : ''}
+      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
+      ${p.wikidata_qid ? `<div class="source"><a href="https://www.wikidata.org/wiki/${p.wikidata_qid}" target="_blank">${p.wikidata_qid}</a></div>` : ''}
+      ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+
+map.on('click', 'ai-polygon-fill', (e) => {
+  const f = e.features[0];
+  const p = f.properties;
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name_ru || p.culture_id}</h3>
+      <div class="ai-warning">⚠ ${p.ai_warning || 'ИИ-сгенерированный приближённый набросок, не научный источник.'}</div>
+      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
+      ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+
+function nomadicPopup(e) {
+  const f = e.features[0];
+  const p = f.properties;
+  const c = colorOf(p.culture_id);
+  const layerLabel = {
+    summer_pasture: '🌻 летние пастбища',
+    winter_pasture: '❄ зимние пастбища',
+    seasonal_route: '↔ сезонные кочёвки',
+    directional_route: '⮕ направленная миграция',
+  }[p.nomadic_layer] || p.nomadic_layer;
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name_ru || p.culture_id}</h3>
+      <div class="meta">
+        <span class="culture-tag" style="background:rgb(${c.rgb})"></span>
+        ${c.label} · ${layerLabel}
+      </div>
+      <div class="meta">${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}</div>
+      <div class="ai-warning">⚠ ${p.ai_warning || 'ИИ-эскиз по памяти, не научный источник.'}</div>
+      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
+      ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+}
+for (const lid of ['nomadic-summer', 'nomadic-winter',
+                   'nomadic-seasonal-route', 'nomadic-directional-route']) {
+  map.on('click', lid, nomadicPopup);
+  map.on('mouseenter', lid, () => map.getCanvas().style.cursor = 'help');
+  map.on('mouseleave', lid, () => map.getCanvas().style.cursor = '');
+}
+
+map.on('mouseenter', 'settlements', () => map.getCanvas().style.cursor = 'pointer');
+map.on('mouseleave', 'settlements', () => map.getCanvas().style.cursor = '');
+map.on('mouseenter', 'ai-polygon-fill', () => map.getCanvas().style.cursor = 'help');
+map.on('mouseleave', 'ai-polygon-fill', () => map.getCanvas().style.cursor = '');
+
+// 10. Climatograph (двойной клик)
+let climatographChart = null;
+map.on('dblclick', async (e) => {
+  e.preventDefault();
+  const { lat, lng } = e.lngLat;
+  try {
+    const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    if (!r.ok) {
+      alert('Климатограф недоступен (сервер вернул ' + r.status + ').');
+      return;
+    }
+    const data = await r.json();
+    showClimatograph(data, lat, lng);
+  } catch {
+    alert('Климатограф недоступен. Сервер не запущен?');
+  }
+});
+
+function showClimatograph(data, lat, lng) {
+  const el = document.getElementById('climatograph');
+  el.style.display = 'block';
+  document.getElementById('climatograph-title').textContent =
+    `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  document.getElementById('climatograph-source').textContent = data.source || '';
+  const ctx = document.getElementById('climatograph-canvas').getContext('2d');
+  if (climatographChart) climatographChart.destroy();
+  climatographChart = new Chart(ctx, {
+    data: {
+      labels: ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'],
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Осадки, мм',
+          data: data.p_mm,
+          backgroundColor: '#3a86ff',
+          yAxisID: 'p',
+        },
+        {
+          type: 'line',
+          label: 'T, °C',
+          data: data.t_celsius,
+          borderColor: '#e63946',
+          backgroundColor: '#e63946',
+          yAxisID: 't',
+          tension: 0.3,
+        },
+      ],
+    },
+    options: {
+      responsive: false,
+      scales: {
+        p: { type: 'linear', position: 'left', title: { display: true, text: 'мм' } },
+        t: { type: 'linear', position: 'right', title: { display: true, text: '°C' }, grid: { drawOnChartArea: false } },
+      },
+      plugins: { legend: { position: 'top' } },
+    },
+  });
+}
+
+// Попап региона
+map.on('click', 'regions-fill', (e) => {
+  const f = e.features[0];
+  const p = f.properties;
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name_ru || p.region_id}</h3>
+      <div class="meta">${p.region_id}</div>
+      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
+      <div class="ai-warning">⚠ Границы макрозон приближённые, нарисованы Claude.</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+
+// 11. Старт
+map.on('load', async () => {
+  await Promise.all([loadChronologies(), loadRegions()]);
+  buildCultureList();
+  addHeatmapLayers();
+  applyFilters();
+  // Сразу выбираем Кеппена как наиболее информативный климат-слой
+  layerSelect.value = 'koppen';
+  currentLayer = 'koppen';
+  document.getElementById('koppen-legend').style.display = 'block';
+  applyClimateLayer();
+});

@@ -1,0 +1,222 @@
+"""FastAPI-микро-сервер для climatograph и раздачи статических файлов.
+
+Endpoints:
+- GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм) с учётом региона
+- GET /eras                          → список эпох из catalog/eras.yaml
+- GET /regions                       → список регионов
+- GET /pmtiles/{name}                → раздача PMTiles (с поддержкой Range)
+- GET /                              → web/index.html
+- GET /{path:path}                   → статика из web/
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import rioxarray  # noqa: F401
+import xarray as xr
+import yaml
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from shapely.geometry import Point, shape
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB_DIR = ROOT / "web"
+PMTILES_DIR = ROOT / "data" / "pmtiles"
+WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
+ERAS_YAML = ROOT / "catalog" / "eras.yaml"
+CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
+REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
+
+app = FastAPI(title="ethno-carty")
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
+)
+
+_TIF_CACHE: dict[Path, xr.DataArray] = {}
+_REGIONS: list[tuple[str, Any]] | None = None
+
+
+def _open_tif(path: Path) -> xr.DataArray:
+    if path not in _TIF_CACHE:
+        _TIF_CACHE[path] = xr.open_dataarray(path, engine="rasterio").squeeze()
+    return _TIF_CACHE[path]
+
+
+def _sample(da: xr.DataArray, lat: float, lon: float) -> float | None:
+    try:
+        v = da.sel(x=lon, y=lat, method="nearest").values
+    except Exception:
+        return None
+    f = float(v)
+    if np.isnan(f) or f < -1e30:
+        return None
+    return f
+
+
+def _load_regions() -> list[tuple[str, Any]]:
+    global _REGIONS
+    if _REGIONS is not None:
+        return _REGIONS
+    if not REGIONS_FILE.exists():
+        _REGIONS = []
+        return _REGIONS
+    data = json.loads(REGIONS_FILE.read_text())
+    _REGIONS = [
+        (f["properties"]["region_id"], shape(f["geometry"]))
+        for f in data.get("features", [])
+        if f.get("properties", {}).get("region_id")
+    ]
+    return _REGIONS
+
+
+def _region_at(lon: float, lat: float) -> str:
+    p = Point(lon, lat)
+    for rid, geom in _load_regions():
+        if geom.contains(p):
+            return rid
+    return ""
+
+
+def _resolve_era_dates(era: dict, region_id: str) -> dict:
+    """Берёт региональные даты из era.regional_dates если есть, иначе глобальные."""
+    rd = (era.get("regional_dates") or {}).get(region_id)
+    if rd:
+        return {
+            "date_start": rd.get("date_start", era.get("date_start")),
+            "date_end": rd.get("date_end", era.get("date_end")),
+            "climate_slice_bp": rd.get("climate_slice_bp", era.get("climate_slice_bp")),
+            "is_regional": True,
+        }
+    return {
+        "date_start": era.get("date_start"),
+        "date_end": era.get("date_end"),
+        "climate_slice_bp": era.get("climate_slice_bp"),
+        "is_regional": False,
+    }
+
+
+@app.get("/eras")
+def get_eras() -> list[dict[str, Any]]:
+    """Backward-compatible: возвращает эпохи из универсальной хронологии."""
+    chrono = _load_chronologies()
+    universal = next((c for c in chrono if c["id"] == "universal"), None)
+    return universal["eras"] if universal else []
+
+
+@app.get("/chronologies")
+def get_chronologies() -> list[dict[str, Any]]:
+    """Все доступные хронологии (universal, russia, china, ...)."""
+    return _load_chronologies()
+
+
+def _load_chronologies() -> list[dict[str, Any]]:
+    if CHRONOLOGIES_YAML.exists():
+        return yaml.safe_load(CHRONOLOGIES_YAML.read_text())
+    # Fallback: старый eras.yaml как universal
+    if ERAS_YAML.exists():
+        return [
+            {
+                "id": "universal",
+                "name_ru": "Универсальная",
+                "eras": yaml.safe_load(ERAS_YAML.read_text()),
+            }
+        ]
+    return []
+
+
+@app.get("/regions")
+def get_regions() -> list[dict[str, Any]]:
+    if not REGIONS_FILE.exists():
+        return []
+    data = json.loads(REGIONS_FILE.read_text())
+    return [
+        {
+            "region_id": f["properties"]["region_id"],
+            "name_ru": f["properties"].get("name_ru"),
+            "name_en": f["properties"].get("name_en"),
+            "description_ru": f["properties"].get("description_ru"),
+        }
+        for f in data.get("features", [])
+        if f.get("properties", {}).get("region_id")
+    ]
+
+
+@app.get("/climatograph")
+def climatograph(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    era: str = Query("era_b"),
+) -> JSONResponse:
+    """12 значений T и Pr. На фазе 1 всегда WorldClim, регион определяет
+    только метаданные ответа. На фазе 3 (CHELSA-TraCE21k) регион выбирает
+    срез палеоклимата."""
+    if not WORLDCLIM_DIR.exists():
+        raise HTTPException(503, "Климатические данные ещё не подготовлены.")
+
+    region_id = _region_at(lon, lat)
+    eras_data = yaml.safe_load(ERAS_YAML.read_text())
+    era_obj = next((e for e in eras_data if e["id"] == era), None)
+    era_resolved = _resolve_era_dates(era_obj, region_id) if era_obj else {}
+
+    t_values: list[float | None] = []
+    p_values: list[float | None] = []
+    for m in range(1, 13):
+        t_path = WORLDCLIM_DIR / f"tavg_{m:02d}.tif"
+        p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
+        if not (t_path.exists() and p_path.exists()):
+            raise HTTPException(503, f"Нет данных за месяц {m}.")
+        t_values.append(_sample(_open_tif(t_path), lat, lon))
+        p_values.append(_sample(_open_tif(p_path), lat, lon))
+
+    return JSONResponse(
+        {
+            "lat": lat,
+            "lon": lon,
+            "era": era,
+            "region_id": region_id,
+            "era_resolved": era_resolved,
+            "source": "WorldClim 2.1 (1970–2000)",
+            "months": list(range(1, 13)),
+            "t_celsius": t_values,
+            "p_mm": p_values,
+        }
+    )
+
+
+@app.api_route("/pmtiles/{name}", methods=["GET", "HEAD"])
+def serve_pmtiles(name: str, request: Request) -> Response:
+    if "/" in name or ".." in name:
+        raise HTTPException(400, "bad name")
+    path = PMTILES_DIR / name
+    if not path.exists():
+        raise HTTPException(404)
+    file_size = path.stat().st_size
+    range_header = request.headers.get("range")
+    if range_header and range_header.startswith("bytes="):
+        spec = range_header[len("bytes="):]
+        start_s, _, end_s = spec.partition("-")
+        start = int(start_s) if start_s else 0
+        end = int(end_s) if end_s else file_size - 1
+        end = min(end, file_size - 1)
+        length = end - start + 1
+        with path.open("rb") as f:
+            f.seek(start)
+            data = f.read(length)
+        headers = {
+            "Content-Range": f"bytes {start}-{end}/{file_size}",
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(length),
+        }
+        return Response(data, status_code=206, headers=headers,
+                        media_type="application/octet-stream")
+    return FileResponse(path, media_type="application/octet-stream",
+                        headers={"Accept-Ranges": "bytes"})
+
+
+if WEB_DIR.exists():
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

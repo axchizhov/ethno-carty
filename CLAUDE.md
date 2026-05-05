@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Workflow rule (non-negotiable)
+
+**После любого добавления или изменения функциональности обязательно обновить:**
+
+1. **`README.md`** — разделы «Возможности», «Архитектурные решения», «Структура проекта», «Источники данных», «Что в работе/планах», «Известные ограничения» (только те, что затронуты).
+2. **`CLAUDE.md`** — если меняются архитектура верхнего уровня, ключевые соглашения, набор хронологий или источников.
+
+Без обновления документации изменение считается незавершённым.
+
+## Common commands
+
+```bash
+# Установка (один раз):
+uv sync
+brew install tippecanoe pmtiles
+
+# Полная сборка данных (часы):
+uv run python -m pipelines.download_worldclim
+uv run python -m pipelines.download_natural_earth
+uv run python -m pipelines.download_wikidata_settlements --all
+uv run python -m pipelines.download_osm_historic
+uv run python -m pipelines.build_pmtiles_raster
+uv run python -m pipelines.build_koppen
+uv run python -m pipelines.build_pmtiles_vectors
+
+# Только перебилд PMTiles после правки catalog/* (быстро):
+uv run python -m pipelines.build_pmtiles_vectors
+
+# Запуск сервера:
+uv run python scripts/run.py             # http://localhost:8000/, открывает браузер
+uv run python scripts/run.py --no-browser
+
+# Линтинг:
+uv run ruff check .
+uv run ruff format .
+
+# Тесты (пока пусто):
+uv run pytest
+```
+
+После любых правок в `catalog/*` или `data/processed/geography.geojson` нужен перебилд `vectors.pmtiles`. После правок в `web/*.{html,js,json}` рестарт сервера не требуется — Cmd+Shift+R в браузере.
+
+## Architecture (big picture)
+
+Поток данных: **внешние источники → pipelines → `data/processed` → tippecanoe/rasterio → `data/pmtiles` → MapLibre (browser) ↔ FastAPI**.
+
+Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (5 source-layers: `settlements`, `cultures`, `nomadic`, `regions`, `geography`, `osm_historic`):
+
+1. **Курированные данные** (`catalog/`) — поселения, ареалы культур, кочевые маршруты. Создаются вручную или Claude по академическим источникам. AI-эскизы помечены `derivation: ai_sketch` + `ai_warning`.
+2. **Открытые данные** — Natural Earth (реки, озёра, города, моря, физические зоны, страны), OSM Overpass (`historic=archaeological_site|fort`), Wikidata SPARQL.
+3. **Климат** — отдельные растровые PMTiles на переменную (`tavg_01.pmtiles`, ..., `koppen.pmtiles`); рендерятся как раster overlay.
+
+**Хронологии (`catalog/chronologies.yaml`)** — несколько культурных традиций (universal, russia, china, iran, central_asia), каждая со своим набором эпох. UI-селектор переключает хронологию → перестраивается список эпох → фильтруются точки по диапазону дат текущей эпохи. Поле `era_id_compat` обеспечивает обратную совместимость старых каталогов (`era_b`) с новыми эпохами (`kievan_rus`).
+
+**Heatmap-первичность**: культурный слой — это KDE-heatmap по точкам поселений с фильтром по `culture_id`, отдельный для каждой из 15 культур. Полигоны культур — опциональный AI-слой.
+
+**Климатограф**: единственный «живой» серверный endpoint `/climatograph?lat=&lon=&era=` читает 12 NetCDF/COG в точке через rioxarray и возвращает массивы T/Pr.
+
+**FastAPI** делает минимум: `/chronologies`, `/regions`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
+
+**Глобальный bbox** = `pipelines/bbox.py` `BBOX(-180, -60, 180, 85)`. Все pipeline'ы импортируют его. Перенос на другой охват — изменение одной константы + ререн всех pipeline'ов.
+
+## Conventions
+
+- **Никогда не редактировать `catalog/chronologies.yaml` целиком через Write** — добавлять/менять эпохи через `Edit` поэпохно, чтобы не терять параллельные правки.
+- **Каталог поселений** (`catalog/settlements/<era>.csv`): обязательны хотя бы одно из `source_short` / `source_full` / `wikidata_qid`. Без источника точка не считается курированной.
+- **AI-сгенерированные объекты** обязаны иметь `derivation` ∈ `{ai_sketch, ai_sketch_from_sources}` и `ai_warning` с явным текстом. В попапе на фронте предупреждение отображается жёлтой плашкой автоматически, если есть это поле.
+- **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
+- **bbox в pipeline'ах** — всегда брать из `pipelines.bbox.BBOX`, не хардкодить координаты в скриптах.
+- **Лимиты внешних API**: Wikidata SPARQL делит bbox на полосы по 22.5° по долготе с 1 сек паузой между запросами; OSM Overpass — 2D-сетка 20°×36° с fallback на 3 зеркала. Не уменьшать паузы.
+
+## Что нельзя без подтверждения
+
+- Удалять `data/raw/worldclim/*.zip` (нескачиваемые архивы по 4–6 GB, несколько часов на закачку).
+- Менять схему `catalog/settlements/*.csv` (от неё зависят все остальные слои и фронтенд).
+- Запускать `download_*` pipeline'ы без `run_in_background=true` (они идут часами).
+
+## Архитектурные риски, которые стоит знать
+
+- **OSM Overpass** регулярно отдаёт 504 на больших полосах — скрипт `continue`-ит, часть данных теряется. Если нужно полное покрытие, перезапускать с меньшей сеткой.
+- **Wikidata SPARQL** возвращает `EndPointInternalError` / `HTTPError` на полосах с большим объёмом данных. Retry помогает не всегда — палеолитические эпохи дают мало точек, поздние исторические — много с ошибками.
+- **Tippecanoe `--drop-densest-as-needed`** выбрасывает точки на низких зумах. В нашем pipeline используется `-r1 --no-feature-limit --no-tile-size-limit` — все объекты сохраняются на всех зумах.
+- **MapLibre PMTiles raster** не поддерживает `HEAD`-проверку по умолчанию; в `server/app.py` endpoint `/pmtiles/{name}` явно объявлен через `@app.api_route(... methods=["GET", "HEAD"])`.

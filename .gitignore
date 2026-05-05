@@ -8,3 +8,24 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Data (downloaded and processed; large)
+data/raw/
+data/processed/
+data/pmtiles/
+*.pmtiles
+*.mbtiles
+*.nc
+*.tif
+*.tiff
+
+# Catalog raw downloads (kept under data/, but also in case)
+catalog/raw/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Locally-specific Claude Code settings (permissions, hooks)
+.claude/settings.local.json

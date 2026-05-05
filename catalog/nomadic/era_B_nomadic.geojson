@@ -1,0 +1,263 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "pechenegs",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Летние пастбища печенегов",
+        "name_en": "Pecheneg summer pastures",
+        "date_start": 890,
+        "date_end": 1050,
+        "description_ru": "Лесостепная и северная степная полоса от низовий Дуная до Северского Донца, куда печенежские орды поднимались на лето с зимников у Чёрного и Азовского морей. Восемь фем по DAI Константина Багрянородного (~950) делили эту полосу с запада на восток между Дунаем и Кубанью.",
+        "source_short": "Плетнёва 1990; DAI Константина Багрянородного",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур нарисован Claude по памяти на основе общих сведений о ритме кочёвок. Без сверки с реконструкциями Плетнёвой и атласами. Точность ±1°, не использовать как научный источник."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [27.5, 47.5], [32.0, 47.5], [37.0, 48.0], [42.0, 48.5], [44.5, 48.5],
+          [44.5, 50.5], [42.0, 51.0], [37.0, 50.5], [32.0, 50.0], [28.0, 49.5],
+          [27.0, 48.5], [27.5, 47.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "pechenegs",
+        "nomadic_layer": "winter_pasture",
+        "name_ru": "Зимние пастбища печенегов",
+        "name_en": "Pecheneg winter pastures",
+        "date_start": 890,
+        "date_end": 1050,
+        "description_ru": "Зимники у Чёрного и Азовского морей, в устьях Дуная, Днестра, Днепра и в Приазовье. Здесь орды останавливались с поздней осени до весны; от Днепра — у порогов и в плавнях. Часть фем зимовала в северном Прикаспии и на Кубани.",
+        "source_short": "Плетнёва 1990; DAI Константина Багрянородного",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур нарисован Claude по памяти, без сверки с Плетнёвой и атласами. Точность ±1°, не использовать как научный источник."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.5, 44.5], [32.0, 44.5], [37.0, 45.0], [40.0, 45.5], [44.0, 45.5],
+          [46.0, 46.0], [46.0, 47.5], [44.0, 48.0], [40.0, 47.5], [37.0, 47.0],
+          [32.0, 46.5], [28.0, 46.5], [27.5, 45.5], [28.5, 44.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "pechenegs",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонные кочёвки печенегов: Поднестровье",
+        "date_start": 890,
+        "date_end": 1050,
+        "description_ru": "Один из коридоров сезонной циркуляции (зимник в плавнях Днестра ↔ летник в лесостепи между Прутом и Бугом). Условная схема, конкретные пути не реконструируемы в деталях.",
+        "source_short": "Плетнёва 1990",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Условная схема, не реальный путь. Нарисована Claude по памяти."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[30.5, 45.8], [30.0, 47.5], [29.5, 49.0]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "pechenegs",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонные кочёвки печенегов: Поднепровье",
+        "date_start": 890,
+        "date_end": 1050,
+        "description_ru": "Циркуляция вокруг днепровских порогов (зимовка у плавней) к лесостепной границе между Сулой и Пселом. Здесь печенеги перехватывали путь \"из варяг в греки\".",
+        "source_short": "Плетнёва 1990; DAI",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Условная схема, нарисована Claude по памяти."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[34.5, 46.5], [34.5, 48.0], [34.0, 50.0]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "pechenegs",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонные кочёвки печенегов: Подонье",
+        "date_start": 890,
+        "date_end": 1050,
+        "description_ru": "Циркуляция между Приазовскими зимниками и донскими летниками. Пограничная зона с Хазарией до 965, после — освободившаяся.",
+        "source_short": "Плетнёва 1990",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Условная схема, нарисована Claude по памяти."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[39.5, 46.5], [40.0, 48.5], [40.5, 50.5]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "magyars",
+        "nomadic_layer": "directional_route",
+        "name_ru": "Миграция мадьяр: Леведия → Этелькёз → Паннония",
+        "name_en": "Magyar migration",
+        "date_start": 830,
+        "date_end": 900,
+        "description_ru": "Однократное переселение венгров (мадьяр) c востока на запад: Леведия (донские степи, ~830) → Этелькёз (между Доном и Прутом, ~850–895) → Паннония (от 895–896, \"honfoglalás\"). Триггер — давление печенегов с востока и Симеон Болгарский с юга.",
+        "source_short": "Bóna 2000; DAI",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "medium",
+        "ai_warning": "Общий маршрут — устоявшаяся реконструкция, конкретные точки и трассы — упрощённая схема Claude."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [42.0, 50.5],
+          [38.0, 49.5],
+          [33.0, 47.5],
+          [28.0, 46.5],
+          [22.0, 46.0],
+          [19.0, 47.0]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "magyars",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Этелькёз (~850–895)",
+        "date_start": 850,
+        "date_end": 895,
+        "description_ru": "Промежуточная фаза — мадьяры между Доном (Etel) и Прутом, к северу от Чёрного моря. Постоянные набеги на Византию, Болгарию, Великую Моравию. Вытеснены печенегами в 895.",
+        "source_short": "DAI",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур приближённый, нарисован Claude."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.0, 46.5], [33.0, 46.5], [38.0, 47.0], [40.0, 48.0],
+          [38.0, 49.5], [33.0, 49.5], [28.5, 48.5], [28.0, 46.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "turks_uigurs",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Летние пастбища тюрков Семиречья",
+        "date_start": 740,
+        "date_end": 1100,
+        "description_ru": "Высокогорные летники в предгорьях Тянь-Шаня и Джунгарского Алатау. Карлуки, ягма, чигили, позднее караханиды поднимались в горные долины с весны до осени.",
+        "source_short": "Кляшторный 2003",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур приближённый, нарисован Claude."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [73.0, 41.5], [78.0, 41.5], [82.0, 42.5], [82.0, 45.0],
+          [78.0, 45.5], [73.0, 45.0], [72.0, 43.0], [73.0, 41.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "turks_uigurs",
+        "nomadic_layer": "winter_pasture",
+        "name_ru": "Зимние пастбища тюрков Семиречья",
+        "date_start": 740,
+        "date_end": 1100,
+        "description_ru": "Долины Чу, Или, Сыр-Дарьи и предгорья. Зимовки в более тёплой и снежно-малоснежной полосе.",
+        "source_short": "Кляшторный 2003",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур приближённый, нарисован Claude."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [69.5, 42.5], [73.0, 42.0], [78.0, 42.5], [80.0, 43.5],
+          [78.0, 44.5], [73.0, 44.0], [70.0, 43.5], [69.5, 42.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "turks_uigurs",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонные кочёвки тюрков Семиречья",
+        "date_start": 740,
+        "date_end": 1100,
+        "description_ru": "Вертикальная циркуляция между зимниками в долинах Чу и Или и летниками в горах Тянь-Шаня.",
+        "source_short": "Кляшторный 2003",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Условная схема."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[75.5, 43.0], [76.0, 44.0], [76.5, 45.0]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "khazars",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Летние кочёвки хазарской знати",
+        "date_start": 700,
+        "date_end": 965,
+        "description_ru": "Хазары — частично оседлые: зимой кагана и эль-теберов в Итиле и других городах, летом — кочевья в северном Прикаспии и на Маныче.",
+        "source_short": "Плетнёва 1976",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Контур приближённый, нарисован Claude."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [44.0, 47.0], [48.0, 47.0], [50.5, 48.0], [50.5, 50.0],
+          [48.0, 51.0], [45.0, 50.5], [43.5, 49.0], [44.0, 47.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "khazars",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонная циркуляция хазар: Итиль ↔ Прикаспийская степь",
+        "date_start": 700,
+        "date_end": 965,
+        "description_ru": "Знать перезимовывала в Итиле, лето проводила в кочевьях. Подобная схема — у других тюркских династий.",
+        "source_short": "Плетнёва 1976",
+        "derivation": "ai_sketch_from_sources",
+        "confidence": "low",
+        "ai_warning": "Условная схема."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[48.0, 46.4], [47.5, 48.0], [47.0, 50.0]]
+      }
+    }
+  ]
+}

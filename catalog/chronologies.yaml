@@ -1,0 +1,303 @@
+# Хронологии — наборы исторических эпох для разных культурных традиций.
+# Точки поселений хранятся с абсолютными датами (date_start/date_end);
+# каждая хронология делит время по-своему. Поселение попадает в эпоху,
+# если его датировка пересекается с диапазоном эпохи.
+#
+# era_id_compat — список совместимых era_id из ранее курированных каталогов,
+# которые должны попадать в эту эпоху без проверки дат (для backward-compat).
+
+- id: universal
+  name_ru: Универсальная (археологическая)
+  description_ru: >-
+    Общая археологическая периодизация Северной Евразии: от ледникового
+    максимума через каменный, бронзовый, железный века к историческим
+    эпохам Великого переселения, Древней Руси и Постордынского периода.
+  eras:
+    - id: lgm
+      name_ru: Поздний ледниковый максимум
+      date_start: -21000
+      date_end: -19000
+      climate_slice_bp: 21000
+    - id: late_paleolithic
+      name_ru: Поздний палеолит
+      date_start: -19000
+      date_end: -10000
+      climate_slice_bp: 14000
+    - id: mesolithic
+      name_ru: Мезолит
+      date_start: -10000
+      date_end: -5000
+      climate_slice_bp: 8000
+    - id: neolithic
+      name_ru: Неолит
+      date_start: -5000
+      date_end: -2500
+      climate_slice_bp: 6000
+    - id: bronze
+      name_ru: Бронзовый век
+      date_start: -2500
+      date_end: -800
+      climate_slice_bp: 4000
+    - id: scythian
+      name_ru: Скифская эпоха
+      date_start: -800
+      date_end: -200
+      climate_slice_bp: 2400
+    - id: sarmatian
+      name_ru: Сарматская эпоха
+      date_start: -200
+      date_end: 250
+      climate_slice_bp: 1900
+    - id: migration_period
+      name_ru: Великое переселение народов
+      date_start: 250
+      date_end: 500
+      climate_slice_bp: 1600
+    - id: era_a
+      name_ru: Раннее средневековье
+      date_start: 500
+      date_end: 700
+      climate_slice_bp: 1400
+    - id: era_b
+      name_ru: Раннее государство (VIII–X вв.)
+      date_start: 700
+      date_end: 1000
+      climate_slice_bp: 1100
+      era_id_compat: [era_b]
+    - id: rus_pre_mongol
+      name_ru: Высокое средневековье
+      date_start: 1000
+      date_end: 1240
+      climate_slice_bp: 850
+    - id: rus_mongol_yoke
+      name_ru: Позднее средневековье
+      date_start: 1240
+      date_end: 1500
+      climate_slice_bp: 700
+    - id: post_horde
+      name_ru: Раннее новое время
+      date_start: 1500
+      date_end: 1800
+      climate_slice_bp: 350
+
+- id: russia
+  name_ru: Россия
+  description_ru: >-
+    Историческая периодизация русской / российской цивилизации:
+    от расселения восточных славян до современности.
+  eras:
+    - id: early_slavic
+      name_ru: Раннеславянское расселение
+      date_start: 400
+      date_end: 700
+      climate_slice_bp: 1500
+      description_ru: >-
+        Пражско-корчакская, пеньковская, колочинская культуры.
+        Расселение славян из ареала верхней Вислы и Припяти.
+    - id: kievan_rus
+      name_ru: Древнерусское государство (Киевская Русь)
+      date_start: 700
+      date_end: 1054
+      climate_slice_bp: 1100
+      era_id_compat: [era_b]
+      description_ru: >-
+        Старая Ладога, Новгород, Гнёздово, Тимерёво, Сарское,
+        Рюриково городище, Киев, Чернигов. От Старой Ладоги (~750)
+        до смерти Ярослава Мудрого.
+    - id: rus_appanages
+      name_ru: Удельная Русь
+      date_start: 1054
+      date_end: 1240
+      climate_slice_bp: 850
+      description_ru: >-
+        Раздробленность после Любечского съезда. Расцвет Новгорода,
+        Владимиро-Суздальского, Галицко-Волынского княжеств.
+    - id: rus_yoke
+      name_ru: Монгольское иго
+      date_start: 1240
+      date_end: 1480
+      climate_slice_bp: 700
+      description_ru: >-
+        Зависимость Северо-Восточной Руси от Золотой Орды.
+        Возвышение Москвы; ВКЛ поглощает южные и западные земли.
+        До стояния на Угре 1480.
+    - id: muscovy
+      name_ru: Московское царство
+      date_start: 1480
+      date_end: 1700
+      climate_slice_bp: 450
+      description_ru: >-
+        Объединение земель вокруг Москвы. Иван IV: Казанское ханство 1552,
+        Астраханское 1556, начало освоения Сибири. Смута, Романовы.
+    - id: russian_empire
+      name_ru: Российская империя
+      date_start: 1700
+      date_end: 1917
+      climate_slice_bp: 200
+      description_ru: >-
+        От Петра I до Февральской революции. Расширение в Сибирь, на Кавказ,
+        в Среднюю Азию. Промышленная революция, отмена крепостного права 1861.
+    - id: soviet_russia
+      name_ru: Советский период
+      date_start: 1917
+      date_end: 1991
+      climate_slice_bp: 50
+      description_ru: >-
+        От Октябрьской революции до распада СССР. Урбанизация, коллективизация,
+        индустриализация, ВОВ, послевоенное восстановление.
+    - id: modern_russia
+      name_ru: Современная Россия
+      date_start: 1991
+      date_end: 2100
+      climate_slice_bp: 0
+      description_ru: >-
+        Постсоветский период. Распад СССР, переходная экономика,
+        стабилизация 2000-х, современность.
+
+- id: china
+  name_ru: Китай
+  description_ru: >-
+    Династическая периодизация имперского Китая.
+  eras:
+    - id: china_zhou
+      name_ru: Чжоу
+      date_start: -1046
+      date_end: -256
+      climate_slice_bp: 2700
+    - id: china_qin_han
+      name_ru: Цинь и Хань
+      date_start: -221
+      date_end: 220
+      climate_slice_bp: 1900
+    - id: china_six_dynasties
+      name_ru: Эпоха раздробленности (Шесть династий)
+      date_start: 220
+      date_end: 589
+      climate_slice_bp: 1600
+    - id: china_sui_tang
+      name_ru: Суй и Тан
+      date_start: 589
+      date_end: 907
+      climate_slice_bp: 1200
+    - id: china_song_yuan
+      name_ru: Сун, Ляо, Цзинь, Юань
+      date_start: 907
+      date_end: 1368
+      climate_slice_bp: 750
+    - id: china_ming
+      name_ru: Мин
+      date_start: 1368
+      date_end: 1644
+      climate_slice_bp: 450
+    - id: china_qing
+      name_ru: Цин
+      date_start: 1644
+      date_end: 1912
+      climate_slice_bp: 250
+    - id: china_modern
+      name_ru: Современный Китай
+      date_start: 1912
+      date_end: 2100
+      climate_slice_bp: 50
+
+- id: iran
+  name_ru: Иран
+  description_ru: >-
+    Иранский цивилизационный круг — от Ахеменидов до современности.
+  eras:
+    - id: iran_achaemenid
+      name_ru: Ахеменидская империя
+      date_start: -550
+      date_end: -330
+      climate_slice_bp: 2400
+    - id: iran_seleucid_parthian
+      name_ru: Селевкиды и Парфия
+      date_start: -330
+      date_end: 224
+      climate_slice_bp: 1900
+    - id: iran_sasanian
+      name_ru: Сасанидская империя
+      date_start: 224
+      date_end: 651
+      climate_slice_bp: 1500
+    - id: iran_caliphate
+      name_ru: Арабский халифат и автономии
+      date_start: 651
+      date_end: 1037
+      climate_slice_bp: 1200
+    - id: iran_seljuk_mongol
+      name_ru: Сельджуки, Хорезмшахи, монголы
+      date_start: 1037
+      date_end: 1370
+      climate_slice_bp: 750
+    - id: iran_timurid_safavid
+      name_ru: Тимуриды и Сефевиды
+      date_start: 1370
+      date_end: 1736
+      climate_slice_bp: 450
+    - id: iran_qajar_pahlavi
+      name_ru: Каджары и Пехлеви
+      date_start: 1736
+      date_end: 1979
+      climate_slice_bp: 100
+    - id: iran_modern
+      name_ru: Исламская республика
+      date_start: 1979
+      date_end: 2100
+      climate_slice_bp: 30
+
+- id: central_asia
+  name_ru: Средняя Азия
+  description_ru: >-
+    Туран — между иранским и тюркским мирами.
+  eras:
+    - id: ca_bmac
+      name_ru: БМАК (Маргиана и Бактрия)
+      date_start: -2300
+      date_end: -1700
+      climate_slice_bp: 4000
+    - id: ca_achaemenid_seleucid
+      name_ru: Ахеменидско-греческий период
+      date_start: -550
+      date_end: -150
+      climate_slice_bp: 2200
+    - id: ca_kushan
+      name_ru: Кушанская империя
+      date_start: -150
+      date_end: 375
+      climate_slice_bp: 1700
+    - id: ca_hephthalite_turk
+      name_ru: Эфталиты и Тюркский каганат
+      date_start: 375
+      date_end: 750
+      climate_slice_bp: 1300
+    - id: ca_samanid_karakhanid
+      name_ru: Саманиды и Караханиды
+      date_start: 750
+      date_end: 1200
+      climate_slice_bp: 950
+    - id: ca_khwarazm_mongol
+      name_ru: Хорезмшахи и монголы
+      date_start: 1200
+      date_end: 1370
+      climate_slice_bp: 700
+    - id: ca_timurid_shaybanid
+      name_ru: Тимуриды и Шейбаниды
+      date_start: 1370
+      date_end: 1500
+      climate_slice_bp: 500
+    - id: ca_khanates
+      name_ru: Бухарское, Хивинское, Кокандское ханства
+      date_start: 1500
+      date_end: 1880
+      climate_slice_bp: 250
+    - id: ca_russian_soviet
+      name_ru: Русское и советское владычество
+      date_start: 1880
+      date_end: 1991
+      climate_slice_bp: 80
+    - id: ca_modern
+      name_ru: Современные государства
+      date_start: 1991
+      date_end: 2100
+      climate_slice_bp: 30
