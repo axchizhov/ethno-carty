@@ -43,10 +43,12 @@
     .koppen-legend .sw { display: inline-block; width: 14px; height: 11px; border: 1px solid #888; flex-shrink: 0; }
     #climatograph {
       position: absolute; bottom: 12px; right: 12px; z-index: 10;
-      background: rgba(255,255,255,0.97); border-radius: 6px;
-      padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-      width: 380px; display: none;
+      background: #fff; color: #222; border-radius: 6px;
+      padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      width: 420px; display: none;
+      color-scheme: only light;
     }
+    #climatograph * { color: inherit; }
     #climatograph .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     #climatograph .head .close { cursor: pointer; color: #888; font-size: 18px; }
     .popup-content { font-size: 13px; line-height: 1.4; max-width: 280px; }
@@ -206,7 +208,7 @@
       <strong id="climatograph-title">Климатограф</strong>
       <span class="close" onclick="document.getElementById('climatograph').style.display='none'">×</span>
     </div>
-    <canvas id="climatograph-canvas" width="380" height="200"></canvas>
+    <canvas id="climatograph-canvas" width="400" height="220"></canvas>
     <div class="muted" id="climatograph-source"></div>
   </div>
 

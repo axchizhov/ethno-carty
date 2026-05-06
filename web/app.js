@@ -956,6 +956,34 @@ function showClimatograph(data, lat, lng) {
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();
+  // Простой плагин для подписи значений T над точками
+  const tempLabels = {
+    id: 'tempLabels',
+    afterDatasetsDraw(chart) {
+      const ds = chart.data.datasets.find(d => d.yAxisID === 't');
+      if (!ds) return;
+      const meta = chart.getDatasetMeta(chart.data.datasets.indexOf(ds));
+      const c = chart.ctx;
+      c.save();
+      c.font = '600 10px -apple-system, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'bottom';
+      meta.data.forEach((point, i) => {
+        const v = ds.data[i];
+        if (v == null) return;
+        const text = v.toFixed(0);
+        const x = point.x;
+        const y = point.y - 8;
+        // halo
+        c.lineWidth = 3;
+        c.strokeStyle = '#fff';
+        c.strokeText(text, x, y);
+        c.fillStyle = '#b21f2c';
+        c.fillText(text, x, y);
+      });
+      c.restore();
+    },
+  };
   climatographChart = new Chart(ctx, {
     data: {
       labels: ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'],
@@ -966,26 +994,50 @@ function showClimatograph(data, lat, lng) {
           data: data.p_mm,
           backgroundColor: '#3a86ff',
           yAxisID: 'p',
+          order: 2,
         },
         {
           type: 'line',
           label: 'T, °C',
           data: data.t_celsius,
-          borderColor: '#e63946',
-          backgroundColor: '#e63946',
+          borderColor: '#b21f2c',
+          backgroundColor: '#b21f2c',
+          borderWidth: 2.5,
+          pointRadius: 5,
+          pointBackgroundColor: '#fff',
+          pointBorderColor: '#b21f2c',
+          pointBorderWidth: 2,
           yAxisID: 't',
           tension: 0.3,
+          order: 1,
         },
       ],
     },
     options: {
       responsive: false,
+      animation: false,
       scales: {
-        p: { type: 'linear', position: 'left', title: { display: true, text: 'мм' } },
-        t: { type: 'linear', position: 'right', title: { display: true, text: '°C' }, grid: { drawOnChartArea: false } },
+        p: { type: 'linear', position: 'left',  title: { display: true, text: 'мм' },
+             ticks: { color: '#222' }, grid: { color: '#eee' } },
+        t: { type: 'linear', position: 'right', title: { display: true, text: '°C' },
+             ticks: { color: '#222' }, grid: { drawOnChartArea: false } },
+        x: { ticks: { color: '#222', font: { weight: '600' } }, grid: { color: '#eee' } },
       },
-      plugins: { legend: { position: 'top' } },
+      plugins: {
+        legend: { position: 'top', labels: { color: '#222' } },
+        tooltip: {
+          mode: 'index',
+          intersect: false,
+          callbacks: {
+            label: (ctx) => {
+              const v = ctx.parsed.y;
+              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1));
+            },
+          },
+        },
+      },
     },
+    plugins: [tempLabels],
   });
 }
 
