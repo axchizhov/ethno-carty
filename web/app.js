@@ -20,6 +20,34 @@ const CULTURE_COLORS = {
 };
 const FALLBACK_COLOR = { rgb: '136,136,136', label: '?' };
 
+// Краткие пояснения для каждого климат-слоя (показываются под селектором).
+const LAYER_DESCRIPTIONS = {
+  koppen:   'Классификация Кеппена-Гейгера, 31 класс. Объединяет температурный режим и осадки в типологию пригодности для растительности и хозяйства.',
+  tavg_01:  'Средняя T января (°C). Зимний минимум для северного полушария — критическая нагрузка на людей и скот.',
+  tavg_07:  'Средняя T июля (°C). Летняя кульминация в северном полушарии.',
+  prec_07:  'Осадки июля (мм). Главный месяц вегетационного периода для большинства зерновых.',
+  bio_1:    'bio1: среднегодовая температура (°C). Базовый уровень тепла.',
+  bio_4:    'bio4: сезонность температуры (стд. отклонение × 100). Высокая → континентальный климат с резкими переходами.',
+  bio_5:    'bio5: T самого тёплого месяца (°C). Приближённо из tavg.',
+  bio_6:    'bio6: T самого холодного месяца (°C). Критическая зимняя нагрузка.',
+  bio_7:    'bio7: годовой размах T (°C, bio5 − bio6). Континентальность климата.',
+  bio_8:    'bio8: средняя T самого влажного квартала (°C). Связь тепла и осадков.',
+  bio_9:    'bio9: средняя T самого сухого квартала (°C).',
+  bio_10:   'bio10: средняя T самого тёплого квартала (°C).',
+  bio_11:   'bio11: средняя T самого холодного квартала (°C). Зимний холодный пояс.',
+  bio_12:   'bio12: годовые осадки (мм). Общая увлажнённость.',
+  bio_13:   'bio13: осадки самого влажного месяца (мм). Пиковая увлажнённость.',
+  bio_14:   'bio14: осадки самого сухого месяца (мм). Критический минимум для богарного земледелия (нужно ≥30 мм).',
+  bio_15:   'bio15: сезонность осадков (коэф. вариации %). Высокий → выраженные сухой и влажный сезоны.',
+  bio_16:   'bio16: осадки самого влажного квартала (мм).',
+  bio_17:   'bio17: осадки самого сухого квартала (мм). Длительность сухого сезона.',
+  bio_18:   'bio18: осадки самого тёплого квартала (мм). Летние дожди → возможность богарного земледелия зерновых.',
+  bio_19:   'bio19: осадки самого холодного квартала (мм). Зимние осадки → снежный покров.',
+  gdd10:    'Сумма активных температур (T>10°C × 30 дней/мес). Овёс <1500, рожь 1500–1800, пшеница 1800–2200, кукуруза >2400 °C·сут.',
+  veg_days: 'Длина вегетационного периода (приближённо: дней с T>5°C, по 30 на месяц).',
+  aridity:  'Индекс аридности P/PET (Торнтуэйт). <0.5 — сухо, 0.5–1 — субгумидно, >1 — гумидно.',
+};
+
 function colorOf(cultureId) {
   return (CULTURE_COLORS[cultureId] || FALLBACK_COLOR);
 }
@@ -435,15 +463,22 @@ document.addEventListener('keydown', (e) => {
     layerSelect.value = currentLayer;
     document.getElementById('koppen-legend').style.display =
       currentLayer === 'koppen' ? 'block' : 'none';
+    updateLayerDesc();
     applyClimateLayer();
     e.preventDefault();
     return;
   }
 });
+function updateLayerDesc() {
+  const el = document.getElementById('layer-desc');
+  if (el) el.textContent = LAYER_DESCRIPTIONS[currentLayer] || '';
+}
+
 layerSelect.addEventListener('change', () => {
   currentLayer = layerSelect.value;
   document.getElementById('koppen-legend').style.display =
     currentLayer === 'koppen' ? 'block' : 'none';
+  updateLayerDesc();
   applyClimateLayer();
 });
 showAiPolygons.addEventListener('change', () => {
@@ -650,22 +685,43 @@ geoClickable.addEventListener('change', () => {
 });
 
 // 9. Попапы поселений и AI-полигонов
+// Иконки и подписи источников данных
+const DATA_SOURCE_BADGES = {
+  academic:              { icon: '📖', label: 'Академический источник' },
+  wikidata:              { icon: 'WD', label: 'Wikidata' },
+  osm:                   { icon: 'OSM', label: 'OpenStreetMap' },
+  natural_earth:         { icon: 'NE', label: 'Natural Earth' },
+  ai_synthesized:        { icon: 'AI', label: 'Описание / атрибут составлен Claude' },
+  ai_sketch:             { icon: '⚠ AI', label: 'AI-эскиз — нарисовано Claude по памяти' },
+  ai_sketch_from_sources:{ icon: '⚠ AI', label: 'AI-эскиз на основе общих сведений из источников' },
+};
+
+function dataSourceBadge(src) {
+  if (!src) return '';
+  const b = DATA_SOURCE_BADGES[src];
+  if (!b) return '';
+  const cls = src.startsWith('ai') ? 'ds-badge ds-ai' : 'ds-badge ds-real';
+  return `<span class="${cls}" title="${b.label}">${b.icon}</span>`;
+}
+
 map.on('click', 'settlements', (e) => {
   const f = e.features[0];
   const p = f.properties;
   const c = colorOf(p.culture_id);
   const region = regions.find(r => r.region_id === p.region_id);
+  const qid = (p.wikidata_qid || '').replace(/[\[\]']/g, '').trim(); // чистим лишние [' '] из старого формата
+  const wikiUrl = qid ? `https://www.wikidata.org/wiki/${qid}` : null;
   const html = `
     <div class="popup-content">
-      <h3>${p.name_ru || p.name || '(без названия)'}</h3>
+      <h3>${p.name_ru || p.name || '(без названия)'} ${dataSourceBadge(p.data_source)}</h3>
       <div class="meta">
         <span class="culture-tag" style="background:rgb(${c.rgb})"></span>
         ${c.label}${region ? ` · ${region.name_ru}` : ''}
       </div>
       <div class="meta">${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}</div>
       ${p.pop_estimate ? `<div class="meta">Население: ~${p.pop_estimate} (${p.pop_estimate_quality || 'estimate'})</div>` : ''}
-      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
-      ${p.wikidata_qid ? `<div class="source"><a href="https://www.wikidata.org/wiki/${p.wikidata_qid}" target="_blank">${p.wikidata_qid}</a></div>` : ''}
+      ${p.description_ru ? `<div>${p.description_ru}${p.description_source === 'ai_synthesized' ? ' <span class="ds-note">(описание Claude)</span>' : ''}</div>` : ''}
+      ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank">${qid}</a></div>` : ''}
       ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
     </div>`;
   new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
@@ -803,5 +859,6 @@ map.on('load', async () => {
   layerSelect.value = 'koppen';
   currentLayer = 'koppen';
   document.getElementById('koppen-legend').style.display = 'block';
+  updateLayerDesc();
   applyClimateLayer();
 });
