@@ -1,0 +1,271 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythians",
+        "name_ru": "Скифия (Северное Причерноморье)",
+        "name_en": "Scythia",
+        "category": "focus",
+        "date_start": -700,
+        "date_end": -200,
+        "description_ru": "Степная империя скифов от низовий Дуная до Дона. Царские скифы, военная аристократия, скифский звериный стиль. Контакт с греческими колониями.",
+        "source_short": "Граков 1971; Алексеев 2003",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур на пик скифской власти (V–IV вв. до н. э.). Реальный ареал смещался."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [27.0, 44.5], [33.0, 44.5], [40.0, 45.0], [46.0, 46.0], [50.0, 47.5],
+          [50.0, 50.5], [46.0, 51.0], [40.0, 50.5], [33.0, 50.0], [28.0, 49.0],
+          [26.0, 47.0], [27.0, 44.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "sauromatae",
+        "name_ru": "Савроматы (Заволжье)",
+        "name_en": "Sauromatae",
+        "category": "focus",
+        "date_start": -600,
+        "date_end": -300,
+        "description_ru": "Восточные родственники скифов в Заволжье и Южном Урале. Описаны Геродотом. Курганы у мужчин и женщин-всадниц (амазонки).",
+        "source_short": "Смирнов 1964",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [50.0, 47.0], [55.0, 47.0], [60.0, 48.0], [62.0, 50.0], [60.0, 52.0],
+          [55.0, 52.5], [50.0, 51.0], [49.0, 49.0], [50.0, 47.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythian_siberia",
+        "name_ru": "Скифо-сибирский мир (саки, тагарцы, пазырыкцы)",
+        "name_en": "Scytho-Siberian world",
+        "category": "focus",
+        "date_start": -800,
+        "date_end": -200,
+        "description_ru": "Восточная часть скифского ареала: саки на юго-западе (Семиречье), тагарцы в Минусинской котловине, пазырыкцы на Алтае. Общий звериный стиль.",
+        "source_short": "Руденко 1953; Чугунов 2017",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый и обобщённый — реальная мозаика разных культур."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [60.0, 42.0], [70.0, 42.0], [85.0, 44.0], [95.0, 47.0], [95.0, 55.0],
+          [85.0, 56.0], [75.0, 55.0], [65.0, 53.0], [60.0, 50.0], [60.0, 42.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "dyakovo",
+        "name_ru": "Дьяковская культура",
+        "name_en": "Dyakovo culture",
+        "category": "focus",
+        "date_start": -700,
+        "date_end": 500,
+        "description_ru": "Лесная финно-балтская культура Волго-Окского междуречья. Городища типа Дьяково, столбовые жилища, культовые рисунки на сосудах. Прото-меря/мурома.",
+        "source_short": "Розенфельдт 1974",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [33.0, 53.0], [38.0, 53.0], [42.0, 53.5], [45.0, 55.0], [44.0, 58.0],
+          [38.0, 58.5], [33.0, 57.5], [31.0, 55.5], [33.0, 53.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "gorodets",
+        "name_ru": "Городецкая культура",
+        "name_en": "Gorodets culture",
+        "category": "focus",
+        "date_start": -700,
+        "date_end": -300,
+        "description_ru": "Финно-угорская культура лесной полосы Поволжья (Нижегородская обл., Чувашия, Мордовия). Прото-мордовские народы.",
+        "source_short": "Алихова 1956",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [42.0, 53.0], [46.0, 53.0], [50.0, 54.0], [50.0, 56.0], [46.0, 57.0],
+          [42.0, 56.5], [40.0, 55.0], [42.0, 53.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "ananyino",
+        "name_ru": "Ананьинская культура",
+        "name_en": "Ananyino culture",
+        "category": "focus",
+        "date_start": -800,
+        "date_end": -300,
+        "description_ru": "Финно-пермская лесная культура Камско-Вятского междуречья. Бронзовая металлургия, погребения с оружием. Прото-пермские народы.",
+        "source_short": "Халиков 1977",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [48.0, 54.0], [54.0, 54.0], [58.0, 55.5], [58.0, 58.0], [54.0, 59.0],
+          [48.0, 58.0], [46.0, 56.0], [48.0, 54.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "achaemenid",
+        "name_ru": "Ахеменидская империя",
+        "name_en": "Achaemenid Empire",
+        "category": "neighbor",
+        "date_start": -550,
+        "date_end": -330,
+        "description_ru": "Первая мировая империя древности (~7.5 млн км²). От Македонии до Инда. Упадок при Дарии III, завоёвана Александром Македонским.",
+        "source_short": "Briant 2002",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур на пик империи Дария I (~500 BCE)."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [25.0, 28.0], [35.0, 28.0], [45.0, 30.0], [55.0, 30.0], [65.0, 31.0],
+          [75.0, 32.0], [73.0, 38.0], [68.0, 41.0], [55.0, 42.0], [42.0, 41.0],
+          [35.0, 38.0], [27.0, 35.0], [25.0, 28.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "medes",
+        "name_ru": "Мидия",
+        "name_en": "Median Empire",
+        "category": "neighbor",
+        "date_start": -678,
+        "date_end": -550,
+        "description_ru": "Иранская империя VII–VI вв. до н. э. Свержение Ассирии (612 BCE). Завоёвана Киром Великим (550 BCE), вошла в Ахеменидскую империю.",
+        "source_short": "Brown 1990",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [42.0, 32.0], [50.0, 32.0], [55.0, 33.0], [55.0, 38.0], [50.0, 39.0],
+          [44.0, 39.0], [40.0, 36.0], [42.0, 32.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "assyria",
+        "name_ru": "Новоассирийская империя",
+        "name_en": "Neo-Assyrian Empire",
+        "category": "neighbor",
+        "date_start": -911,
+        "date_end": -609,
+        "description_ru": "Главная держава раннего железного века. От Тигра до Средиземного моря, контроль над Египтом (671 BCE). Падение в 612 BCE (мидяне + вавилоняне).",
+        "source_short": "Liverani 2014",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур на пик империи (~670 BCE)."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [33.0, 30.0], [40.0, 30.0], [46.0, 32.0], [48.0, 35.0], [48.0, 38.0],
+          [44.0, 39.0], [38.0, 38.0], [34.0, 37.0], [32.0, 33.0], [33.0, 30.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "urartu",
+        "name_ru": "Урарту",
+        "name_en": "Urartu",
+        "category": "neighbor",
+        "date_start": -858,
+        "date_end": -585,
+        "description_ru": "Государство Армянского нагорья. Главный соперник Ассирии на севере. Скальные надписи на нерасшифрованном языке. Падение под скифо-мидийскими ударами.",
+        "source_short": "Zimansky 1998",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур на пик (VIII в. до н. э.)."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [37.0, 37.0], [42.0, 37.0], [46.0, 38.0], [47.0, 41.0], [44.0, 42.0],
+          [40.0, 42.0], [37.0, 41.0], [36.0, 39.0], [37.0, 37.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "greeks",
+        "name_ru": "Древнегреческий мир (полисы)",
+        "name_en": "Greek world (poleis)",
+        "category": "neighbor",
+        "date_start": -800,
+        "date_end": -300,
+        "description_ru": "Совокупность полисов классической Греции. Афины, Спарта, Коринф, Фивы. Колонизация Северного Причерноморья (с VII в.) и Сицилии. Объединение Македонии при Филиппе и Александре.",
+        "source_short": "Hornblower 2002",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [20.0, 35.5], [25.0, 36.0], [29.0, 37.0], [29.0, 42.0], [25.0, 42.5],
+          [20.0, 41.5], [19.0, 39.0], [20.0, 35.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "zhou",
+        "name_ru": "Чжоу (Восточная)",
+        "name_en": "Eastern Zhou",
+        "category": "neighbor",
+        "date_start": -771,
+        "date_end": -256,
+        "description_ru": "Восточная Чжоу — классическая эпоха китайской цивилизации. Период Весны и Осени, потом Сражающихся царств. Конфуций, Лао-Цзы, Сунь-Цзы.",
+        "source_short": "Loewe 1999",
+        "data_source": "ai_sketch",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [105.0, 30.0], [115.0, 30.0], [120.0, 32.0], [122.0, 38.0], [120.0, 41.0],
+          [115.0, 41.0], [108.0, 39.0], [105.0, 35.0], [105.0, 30.0]
+        ]]
+      }
+    }
+  ]
+}
