@@ -91,6 +91,10 @@ def _crop_to_cog(src: Path, dst: Path) -> None:
 @app.command()
 def main(
     skip_download: bool = typer.Option(False, help="Не скачивать, только обрабатывать."),
+    cleanup_raw: bool = typer.Option(
+        False, "--cleanup-raw",
+        help="Удалить распакованные tif и архивы после конверсии в COG (экономит ~20 ГБ).",
+    ),
 ) -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
@@ -113,12 +117,6 @@ def main(
         if zip_path.exists() and (not unzip_dir.exists() or not any(unzip_dir.iterdir())):
             typer.echo(f"  ⤷ {zip_path.name} → {unzip_dir.name}/")
             _unzip(zip_path, unzip_dir)
-            # Сразу удаляем zip — он больше не нужен.
-            try:
-                zip_path.unlink()
-                typer.echo(f"  ✗ удалил {zip_path.name}")
-            except OSError:
-                pass
 
         if not unzip_dir.exists():
             continue
@@ -139,12 +137,18 @@ def main(
                 typer.echo(f"  • {src.name} → {dst.name}")
                 _crop_to_cog(src, dst)
 
-        # 3. После успешной обработки переменной — удаляем распакованные tif
-        try:
-            shutil.rmtree(unzip_dir)
-            typer.echo(f"  ✗ удалил {unzip_dir.name}/")
-        except OSError:
-            pass
+        # 3. Опциональная очистка raw после успешной обработки.
+        if cleanup_raw:
+            try:
+                shutil.rmtree(unzip_dir)
+                typer.echo(f"  ✗ удалил {unzip_dir.name}/")
+            except OSError:
+                pass
+            try:
+                zip_path.unlink()
+                typer.echo(f"  ✗ удалил {zip_path.name}")
+            except OSError:
+                pass
 
     typer.echo("==> Готово.")
     total_mb = sum(p.stat().st_size for p in PROCESSED_DIR.glob("*.tif")) / 1e6

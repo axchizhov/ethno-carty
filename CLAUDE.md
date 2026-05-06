@@ -14,7 +14,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Authorizations
 
 - **Коммиты без подтверждения**: пользователь явно разрешил делать `git commit` без явного подтверждения для этого проекта. Использовать осмысленные сообщения (нескольких строк), коммитить логически связные изменения. Пуш в remote — только по явному запросу.
-- **Действия, всё ещё требующие подтверждения**: `git push`, force-push, удаление веток/файлов, изменение `git config`, удаление `data/raw/*.zip`.
+- **Действия, всё ещё требующие подтверждения**:
+  - `git push`, force-push, изменение `git config`.
+  - **Удаление данных** (`data/raw/`, `data/processed/`, `catalog/raw/`, `data/pmtiles/`) — даже если они выглядят промежуточными.
+  - Удаление веток.
 
 ## Common commands
 
