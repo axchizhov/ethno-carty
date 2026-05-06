@@ -50,8 +50,16 @@
       width: 420px; display: none;
     }
     #climatograph .charts-row { display: flex; gap: 8px; align-items: flex-start; }
-    #climatograph .polar-wrap { flex-shrink: 0; }
+    #climatograph .polar-wrap { flex-shrink: 0; position: relative; }
     #climatograph .polar-wrap .polar-title { font-size: 10px; color: #666; text-align: center; margin-bottom: 2px; }
+    #polar-tooltip {
+      position: absolute; pointer-events: none;
+      background: rgba(0,0,0,0.85); color: #eee; padding: 4px 8px;
+      border-radius: 3px; font-size: 11px; line-height: 1.4;
+      white-space: nowrap; z-index: 11; display: none;
+    }
+    #polar-tooltip .tt-t { color: #fe6100; font-weight: 600; }
+    #polar-tooltip .tt-p { color: #648fff; font-weight: 600; }
     #climatograph,
     #climatograph * {
       color-scheme: light !important;
@@ -221,6 +229,7 @@
     <div class="polar-wrap">
       <div class="polar-title">круговой климатограф (экспериментальный)</div>
       <canvas id="climatograph-polar" width="400" height="280"></canvas>
+      <div id="polar-tooltip"></div>
     </div>
     <div class="muted" id="climatograph-source"></div>
   </div>

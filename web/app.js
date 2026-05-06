@@ -962,11 +962,70 @@ const CLIM_COLOR_P = '#648fff';   // светлый синий (P)
 const CLIM_FG      = '#eaeaea';   // подписи и сетка на тёмном
 const CLIM_GRID    = '#3a3a3a';
 
-function drawPolarClimatogram(canvas, t, p) {
+// Определяет индекс месяца (0..11) по координате курсора в canvas-системе.
+// CCW от вершины: январь сверху, февраль слева-сверху и т. д.
+function polarMonthAt(canvas, eventX, eventY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (eventX - rect.left) - canvas.width / 2;
+  const y = (eventY - rect.top)  - canvas.height / 2;
+  const dist = Math.sqrt(x * x + y * y);
+  const rOuter = Math.min(canvas.width, canvas.height) / 2 - 30;
+  const rInner = 25;
+  // Hover-зона: от внутреннего круга до внешнего + 40 px (чтобы экстремумы тоже ловились)
+  if (dist < rInner || dist > rOuter + 40) return { month: -1, dist };
+  // ang(i) = -π/2 - i·π/6  →  -π/2 - angle = i·π/6  →  i = (-π/2 - angle)/(π/6)
+  const angle = Math.atan2(y, x);
+  let raw = (-Math.PI / 2 - angle) / (Math.PI / 6);
+  raw = ((raw % 12) + 12) % 12;
+  const month = Math.round(raw) % 12;
+  return { month, dist };
+}
+
+function setupPolarInteractivity(canvas, t, p) {
+  const tooltip = document.getElementById('polar-tooltip');
+  const monthsRu = ['январь','февраль','март','апрель','май','июнь',
+                    'июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  let lastMonth = -1;
+
+  canvas.onmousemove = (e) => {
+    const { month } = polarMonthAt(canvas, e.clientX, e.clientY);
+    if (month === lastMonth) {
+      // Только обновим позицию tooltip
+      if (month >= 0 && tooltip.style.display === 'block') {
+        const rect = canvas.getBoundingClientRect();
+        tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+        tooltip.style.top  = (e.clientY - rect.top  + 12) + 'px';
+      }
+      return;
+    }
+    lastMonth = month;
+    drawPolarClimatogram(canvas, t, p, month);
+    if (month < 0) {
+      tooltip.style.display = 'none';
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+    tooltip.style.top  = (e.clientY - rect.top  + 12) + 'px';
+    tooltip.innerHTML = `
+      <div><strong>${monthsRu[month]}</strong></div>
+      <div><span class="tt-t">T</span> ${t[month] != null ? t[month].toFixed(1) + ' °C' : '—'}</div>
+      <div><span class="tt-p">P</span> ${p[month] != null ? p[month].toFixed(0) + ' мм' : '—'}</div>
+    `;
+  };
+  canvas.onmouseleave = () => {
+    lastMonth = -1;
+    tooltip.style.display = 'none';
+    drawPolarClimatogram(canvas, t, p, -1);
+  };
+}
+
+function drawPolarClimatogram(canvas, t, p, highlightMonth = -1) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  ctx.fillStyle = '#1a1a1a';
-  ctx.fillRect(0, 0, W, H);
+  // Прозрачная подложка — наследует фон попапа (нет полос/тонального несовпадения)
+  ctx.clearRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2;
   const rOuter = Math.min(W, H) / 2 - 30;
   const rInner = 25;
@@ -1022,7 +1081,9 @@ function drawPolarClimatogram(canvas, t, p) {
     ctx.lineTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
     ctx.arc(cx, cy, r, a1, a0, false);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(100, 143, 255, 0.55)';  // CLIM_COLOR_P с прозрачностью
+    ctx.fillStyle = i === highlightMonth
+      ? 'rgba(100, 143, 255, 0.85)'   // активный сектор — насыщеннее
+      : 'rgba(100, 143, 255, 0.40)';
     ctx.fill();
   }
 
@@ -1081,13 +1142,15 @@ function showClimatograph(data, lat, lng) {
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();
-  // Тёмная тема Chart.js: подписи светлые, сетка приглушённая.
   Chart.defaults.color = CLIM_FG;
   Chart.defaults.borderColor = CLIM_GRID;
   Chart.defaults.backgroundColor = '#1a1a1a';
-  // Круговой климатограф
+  // Круговой климатограф + интерактивные сектора
   const polarCanvas = document.getElementById('climatograph-polar');
-  if (polarCanvas) drawPolarClimatogram(polarCanvas, data.t_celsius, data.p_mm);
+  if (polarCanvas) {
+    drawPolarClimatogram(polarCanvas, data.t_celsius, data.p_mm);
+    setupPolarInteractivity(polarCanvas, data.t_celsius, data.p_mm);
+  }
   const COLOR_T = CLIM_COLOR_T;
   const COLOR_P = CLIM_COLOR_P;
   // Подписи значений T над точками
