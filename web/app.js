@@ -954,16 +954,23 @@ const CLIM_T_MIN = -50;   // °C
 const CLIM_T_MAX = 35;
 const CLIM_P_MAX = 400;   // мм/мес
 
+// Цвета climatograph — Wong / IBM color-blind safe pair.
+// Хорошо различимы при deuteranopia/protanopia/tritanopia.
+const CLIM_COLOR_T = '#fe6100';   // тёплый оранжевый (T)
+const CLIM_COLOR_P = '#648fff';   // светлый синий (P)
+const CLIM_FG      = '#eaeaea';   // подписи и сетка на тёмном
+const CLIM_GRID    = '#3a3a3a';
+
 function drawPolarClimatogram(canvas, t, p) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#1a1a1a';
   ctx.fillRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2;
   const rOuter = Math.min(W, H) / 2 - 30;
   const rInner = 25;
-  const COLOR_T = '#e63946';
-  const COLOR_P = '#3a86ff';
+  const COLOR_T = CLIM_COLOR_T;
+  const COLOR_P = CLIM_COLOR_P;
   const months = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
 
   // Фиксированные шкалы (одинаковые для всех точек).
@@ -983,10 +990,9 @@ function drawPolarClimatogram(canvas, t, p) {
     const r = tToR(v);
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = v === 0 ? '#bbb' : '#eee';
+    ctx.strokeStyle = v === 0 ? '#666' : CLIM_GRID;
     ctx.lineWidth = v === 0 ? 1.2 : 0.7;
     ctx.stroke();
-    // подпись (на верху, между декабрём и январём)
     ctx.fillStyle = COLOR_T;
     const yLabel = cy - r;
     ctx.fillText(`${v}°`, cx + 2, yLabel + 5);
@@ -994,21 +1000,19 @@ function drawPolarClimatogram(canvas, t, p) {
 
   // === Радиальные линии-разделители месяцев
   for (let i = 0; i < 12; i++) {
-    const a = ang(i) - Math.PI / 12; // граница между секторами
+    const a = ang(i) - Math.PI / 12;
     ctx.beginPath();
     ctx.moveTo(cx + rInner * Math.cos(a), cy + rInner * Math.sin(a));
     ctx.lineTo(cx + rOuter * Math.cos(a), cy + rOuter * Math.sin(a));
-    ctx.strokeStyle = '#eee';
+    ctx.strokeStyle = CLIM_GRID;
     ctx.lineWidth = 0.5;
     ctx.stroke();
   }
 
   // === Осадки — секторные bars (заливка от центра).
-  // Сектор симметричен относительно ang(i): [a-π/12 ; a+π/12]. arc() рисуем
-  // в "обратном" направлении для CCW схемы — поэтому используем counter=true.
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
-    const a0 = a + Math.PI / 12;  // более "ранний" угол по CCW
+    const a0 = a + Math.PI / 12;
     const a1 = a - Math.PI / 12;
     const r = pToR(p[i]);
     ctx.beginPath();
@@ -1017,47 +1021,38 @@ function drawPolarClimatogram(canvas, t, p) {
     ctx.lineTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
     ctx.arc(cx, cy, r, a1, a0, false);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(58, 134, 255, 0.30)';
+    ctx.fillStyle = 'rgba(100, 143, 255, 0.55)';  // CLIM_COLOR_P с прозрачностью
     ctx.fill();
   }
 
   // === Температура — замкнутый полигон по 12 точкам
-  // Сначала рисуем белый halo, потом саму линию — контраст на синем фоне.
-  const drawTPath = (lineWidth, strokeStyle) => {
-    ctx.beginPath();
-    for (let i = 0; i < 12; i++) {
-      const a = ang(i);
-      const r = tToR(t[i]);
-      const x = cx + r * Math.cos(a);
-      const y = cy + r * Math.sin(a);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.lineWidth = lineWidth;
-    ctx.strokeStyle = strokeStyle;
-    ctx.stroke();
-  };
-  drawTPath(4, 'rgba(255,255,255,0.85)');  // halo
-  drawTPath(2, COLOR_T);                    // основная линия
-  // точки на полигоне
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i);
+    const r = tToR(t[i]);
+    const x = cx + r * Math.cos(a);
+    const y = cy + r * Math.sin(a);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = COLOR_T;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // точки на полигоне — сплошные оранжевые
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
     const r = tToR(t[i]);
     const x = cx + r * Math.cos(a);
     const y = cy + r * Math.sin(a);
     ctx.beginPath();
-    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
     ctx.fillStyle = COLOR_T;
     ctx.fill();
   }
 
   // === Подписи месяцев по периметру
   ctx.font = '600 12px -apple-system, system-ui, sans-serif';
-  ctx.fillStyle = '#222';
+  ctx.fillStyle = CLIM_FG;
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
     const x = cx + (rOuter + 14) * Math.cos(a);
@@ -1079,26 +1074,22 @@ function drawPolarClimatogram(canvas, t, p) {
 
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
-  // Принудительно светлая тема + белый фон inline (побеждает любые системные dark-стили).
-  el.style.backgroundColor = '#ffffff';
-  el.style.color = '#222222';
-  el.style.colorScheme = 'light';
   el.style.display = 'block';
   document.getElementById('climatograph-title').textContent =
     `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();
-  // Принудительно светлая тема Chart.js (иначе наследует prefers-color-scheme).
-  Chart.defaults.color = '#222';
-  Chart.defaults.borderColor = '#ccc';
-  Chart.defaults.backgroundColor = '#fff';
+  // Тёмная тема Chart.js: подписи светлые, сетка приглушённая.
+  Chart.defaults.color = CLIM_FG;
+  Chart.defaults.borderColor = CLIM_GRID;
+  Chart.defaults.backgroundColor = '#1a1a1a';
   // Круговой климатограф
   const polarCanvas = document.getElementById('climatograph-polar');
   if (polarCanvas) drawPolarClimatogram(polarCanvas, data.t_celsius, data.p_mm);
-  const COLOR_T = '#e63946';
-  const COLOR_P = '#3a86ff';
-  // Подписи значений T над точками с цветным halo
+  const COLOR_T = CLIM_COLOR_T;
+  const COLOR_P = CLIM_COLOR_P;
+  // Подписи значений T над точками
   const tempLabels = {
     id: 'tempLabels',
     afterDatasetsDraw(chart) {
@@ -1161,7 +1152,7 @@ function showClimatograph(data, lat, lng) {
           min: 0, max: CLIM_P_MAX,
           title:  { display: true, text: 'осадки, мм',     color: COLOR_P, font: { weight: '600', size: 12 } },
           ticks:  { color: COLOR_P, font: { weight: '500' } },
-          grid:   { color: 'rgba(58,134,255,0.15)' },
+          grid:   { color: 'rgba(100,143,255,0.20)' },
           border: { color: COLOR_P, width: 2 },
         },
         t: {
@@ -1172,13 +1163,13 @@ function showClimatograph(data, lat, lng) {
           grid:   { drawOnChartArea: false },
           border: { color: COLOR_T, width: 2 },
         },
-        x: { ticks: { color: '#222', font: { weight: '600' } }, grid: { color: '#eee' } },
+        x: { ticks: { color: CLIM_FG, font: { weight: '600' } }, grid: { color: CLIM_GRID } },
       },
       plugins: {
         legend: {
           position: 'top',
           labels: {
-            color: '#222',
+            color: CLIM_FG,
             font: { weight: '600' },
             generateLabels: (chart) =>
               chart.data.datasets.map((ds, i) => ({
