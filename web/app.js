@@ -512,6 +512,8 @@ function addHeatmapLayers() {
   }
 }
 
+let strictDating = false;
+
 function eraIntersectionFilter() {
   const e = eras.find(x => x.id === currentEra);
   if (!e) return ['literal', true];
@@ -519,15 +521,22 @@ function eraIntersectionFilter() {
   // без проверки дат — для backward-compat курированных файлов.
   const compatList = e.era_id_compat || [];
   const eraIdMatch = ['in', ['get', 'era_id'], ['literal', [e.id, ...compatList]]];
-  return ['any',
-    eraIdMatch,
-    ['all',
-      ['has', 'date_start'],
-      ['has', 'date_end'],
-      ['<=', ['to-number', ['get', 'date_start']], e.date_end],
-      ['>=', ['to-number', ['get', 'date_end']], e.date_start],
-    ],
+  // Строгая датировка: оба конца интервала фичи внутри эпохи.
+  // Слабая (default): любое пересечение.
+  const dateMatch = strictDating ? [
+    'all',
+    ['has', 'date_start'],
+    ['has', 'date_end'],
+    ['>=', ['to-number', ['get', 'date_start']], e.date_start],
+    ['<=', ['to-number', ['get', 'date_end']],   e.date_end],
+  ] : [
+    'all',
+    ['has', 'date_start'],
+    ['has', 'date_end'],
+    ['<=', ['to-number', ['get', 'date_start']], e.date_end],
+    ['>=', ['to-number', ['get', 'date_end']],   e.date_start],
   ];
+  return ['any', eraIdMatch, dateMatch];
 }
 
 // 6. Применение фильтров после смены эпохи / культур
@@ -723,6 +732,12 @@ paleoSlider?.addEventListener('input', () => {
   }
   updatePaleoYearLabel();
 });
+const strictDatingCb = document.getElementById('strict-dating');
+strictDatingCb?.addEventListener('change', () => {
+  strictDating = strictDatingCb.checked;
+  applyFilters();
+});
+
 paleoSyncCb?.addEventListener('change', () => {
   paleoSyncEra = paleoSyncCb.checked;
   if (paleoSyncEra) {
@@ -1269,6 +1284,31 @@ map.on('mouseleave', 'maritime-route', () => map.getCanvas().style.cursor = '');
 
 map.on('mouseenter', 'settlements', () => map.getCanvas().style.cursor = 'pointer');
 map.on('mouseleave', 'settlements', () => map.getCanvas().style.cursor = '');
+
+// Hover-tooltip для поселений: компактная подсказка без клика.
+const hoverTooltip = document.getElementById('hover-tooltip');
+map.on('mousemove', 'settlements', (e) => {
+  const f = e.features && e.features[0];
+  if (!f || !hoverTooltip) return;
+  const p = f.properties || {};
+  const c = colorOf(p.culture_id);
+  const dates = (p.date_start && p.date_end)
+    ? `${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}` : '';
+  hoverTooltip.innerHTML = `
+    <div style="font-weight:600;color:#f6f6f6;">${p.name_ru || p.name || '(без названия)'}</div>
+    <div style="color:#aaa;font-size:11px;">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:1px;background:rgb(${c.rgb});margin-right:4px;"></span>${c.label}
+    </div>
+    ${dates ? `<div style="color:#aaa;font-size:11px;">${dates}</div>` : ''}
+  `;
+  hoverTooltip.style.display = 'block';
+  const rect = map.getCanvas().getBoundingClientRect();
+  hoverTooltip.style.left = (e.point.x + 14) + 'px';
+  hoverTooltip.style.top  = (e.point.y + 14) + 'px';
+});
+map.on('mouseleave', 'settlements', () => {
+  if (hoverTooltip) hoverTooltip.style.display = 'none';
+});
 map.on('mouseenter', 'ai-polygon-fill', () => map.getCanvas().style.cursor = 'help');
 map.on('mouseleave', 'ai-polygon-fill', () => map.getCanvas().style.cursor = '');
 

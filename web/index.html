@@ -345,6 +345,10 @@
     <div id="era-dates" class="muted" style="margin-top:2px;"></div>
     <div class="muted" id="era-desc" style="margin-top:3px;font-size:11px;line-height:1.4;"></div>
     <div class="muted" style="margin-top:3px;font-size:11px;">← → переключают эпохи</div>
+    <label style="margin-top:6px;">
+      <input type="checkbox" id="strict-dating">
+      <span style="font-size:11px;">Строгая датировка (только полностью внутри эпохи)</span>
+    </label>
 
     <h3>Культуры эпохи (heatmap)</h3>
     <div class="culture-bulk">
@@ -376,6 +380,14 @@
     </div>
     </details>
   </div>
+
+  <div id="hover-tooltip" style="
+    position: absolute; pointer-events: none; z-index: 11; display: none;
+    background: rgba(20,20,20,0.95); color: #eaeaea;
+    padding: 6px 10px; border-radius: 4px;
+    font-size: 12px; line-height: 1.4; max-width: 260px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.55);
+  "></div>
 
   <div id="climatograph">
     <div class="head">
