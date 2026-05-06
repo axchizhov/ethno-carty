@@ -979,10 +979,7 @@ function showClimatograph(data, lat, lng) {
         if (v == null) return;
         const text = v.toFixed(0);
         const x = point.x;
-        const y = point.y - 9;
-        c.lineWidth = 3;
-        c.strokeStyle = '#fff';
-        c.strokeText(text, x, y);
+        const y = point.y - 8;
         c.fillStyle = COLOR_T;
         c.fillText(text, x, y);
       });
@@ -1008,11 +1005,11 @@ function showClimatograph(data, lat, lng) {
           data: data.t_celsius,
           borderColor: COLOR_T,
           backgroundColor: COLOR_T,
-          borderWidth: 3,
-          pointRadius: 5,
-          pointBackgroundColor: '#fff',
+          borderWidth: 2.5,
+          pointRadius: 3.5,
+          pointBackgroundColor: COLOR_T,
           pointBorderColor: COLOR_T,
-          pointBorderWidth: 2,
+          pointBorderWidth: 0,
           yAxisID: 't',
           tension: 0.3,
           order: 1,
