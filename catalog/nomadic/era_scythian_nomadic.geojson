@@ -1,0 +1,108 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythians",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Летние пастбища скифов",
+        "date_start": -700,
+        "date_end": -200,
+        "description_ru": "Лесостепная и северная часть скифского ареала, куда орды поднимались на лето. По Геродоту — 8 номов с привязкой к рекам (Лип­оксай, Арпоксай, Колак­сай).",
+        "source_short": "Граков 1971; Геродот IV",
+        "data_source": "ai_sketch_from_sources",
+        "ai_warning": "Контур по памяти на основе Геродота и Гракова. Точные границы кочевий неизвестны."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [27.0, 47.5], [33.0, 47.5], [40.0, 48.0], [46.0, 49.0], [50.0, 50.0],
+          [50.0, 51.5], [46.0, 51.5], [40.0, 50.5], [33.0, 50.0], [28.0, 49.5],
+          [27.0, 47.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythians",
+        "nomadic_layer": "winter_pasture",
+        "name_ru": "Зимние пастбища скифов",
+        "date_start": -700,
+        "date_end": -200,
+        "description_ru": "Причерноморская степь и плавни нижних Днепра, Днестра, Дуная, Дона. Скифы зимовали ближе к морю, где меньше снега и больше травы.",
+        "source_short": "Граков 1971",
+        "data_source": "ai_sketch_from_sources",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.0, 44.5], [33.0, 44.5], [40.0, 45.0], [46.0, 46.0], [46.0, 47.5],
+          [40.0, 47.5], [33.0, 47.0], [28.0, 46.5], [28.0, 44.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythians",
+        "nomadic_layer": "seasonal_route",
+        "name_ru": "Сезонные кочёвки скифов: Поднепровье",
+        "date_start": -700,
+        "date_end": -200,
+        "description_ru": "Главная меридиональная ось царских скифов. Зима в плавнях Днепра у Перекопского перешейка, лето на лесостепной границе. Здесь же сосредоточены царские курганы.",
+        "source_short": "Граков 1971",
+        "data_source": "ai_sketch_from_sources",
+        "ai_warning": "Условная схема."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[34.0, 45.5], [34.0, 47.5], [34.0, 50.0]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "sauromatae",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Летние пастбища савроматов",
+        "date_start": -600,
+        "date_end": -300,
+        "description_ru": "Заволжье и Южный Урал. Геродот описывает их как восточных родственников скифов, чьи женщины ездили верхом и сражались.",
+        "source_short": "Смирнов 1964; Геродот IV.110-117",
+        "data_source": "ai_sketch_from_sources",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [50.0, 49.0], [55.0, 49.0], [60.0, 50.0], [62.0, 51.5], [60.0, 53.0],
+          [55.0, 53.0], [50.0, 52.0], [49.0, 50.5], [50.0, 49.0]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "culture_id": "scythian_siberia",
+        "nomadic_layer": "summer_pasture",
+        "name_ru": "Высокогорные летники саков и пазырыкцев",
+        "date_start": -800,
+        "date_end": -200,
+        "description_ru": "Альпийские пастбища Алтая и Саян. На высотах 1500–2500 м — летние пастбища; благодаря вечной мерзлоте сохранились знаменитые мумии Пазырыкских курганов.",
+        "source_short": "Руденко 1953",
+        "data_source": "ai_sketch_from_sources",
+        "ai_warning": "Контур приближённый."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [82.0, 48.0], [90.0, 48.0], [95.0, 49.0], [95.0, 53.0], [88.0, 54.0],
+          [82.0, 53.0], [80.0, 51.0], [82.0, 48.0]
+        ]]
+      }
+    }
+  ]
+}
