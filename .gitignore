@@ -29,3 +29,4 @@ catalog/raw/
 
 # Locally-specific Claude Code settings (permissions, hooks)
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
