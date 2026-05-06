@@ -29,6 +29,7 @@ WEB_DIR = ROOT / "web"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
+SOILS_DIR = ROOT / "data" / "processed" / "soils"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
@@ -147,6 +148,22 @@ def get_regions() -> list[dict[str, Any]]:
     ]
 
 
+# WRB Reference Soil Group — соответствие коду в TAXNWRB (ISRIC SoilGrids 2017).
+WRB_NAMES_RU = {
+    1: "Acrisols (акрисоли)", 2: "Albeluvisols", 3: "Alisols", 4: "Andosols",
+    5: "Arenosols (арeносоли)", 6: "Calcisols", 7: "Cambisols",
+    8: "Chernozems (чернозёмы)", 9: "Cryosols (мерзлотные)",
+    10: "Durisols", 11: "Ferralsols", 12: "Fluvisols (аллювий)",
+    13: "Gleysols (глеесоли)", 14: "Gypsisols", 15: "Histosols (торфы)",
+    16: "Kastanozems (каштаноземы)", 17: "Leptosols (маломощные)",
+    18: "Lixisols", 19: "Luvisols (бурые лесные)", 20: "Nitisols",
+    21: "Phaeozems (серые лесные)", 22: "Planosols", 23: "Plinthosols",
+    24: "Podzols (подзолы)", 25: "Regosols", 26: "Solonchaks (солончаки)",
+    27: "Solonetz (солонцы)", 28: "Stagnosols", 29: "Technosols",
+    30: "Umbrisols", 31: "Vertisols", 32: "Urban / built-up",
+}
+
+
 @app.get("/climatograph")
 def climatograph(
     lat: float = Query(..., ge=-90, le=90),
@@ -174,6 +191,26 @@ def climatograph(
         t_values.append(_sample(_open_tif(t_path), lat, lon))
         p_values.append(_sample(_open_tif(p_path), lat, lon))
 
+    # Дополнительные сводные показатели — рельеф, почва, био-индексы.
+    # Все опциональны: если COG нет, поле = null.
+    def _safe_sample(path: Path) -> float | None:
+        if not path.exists():
+            return None
+        try:
+            return _sample(_open_tif(path), lat, lon)
+        except Exception:
+            return None
+
+    elevation_m = _safe_sample(DEM_DIR / "elevation.tif")
+    slope_deg = _safe_sample(DEM_DIR / "slope.tif")
+    soil_v = _safe_sample(SOILS_DIR / "soiltype.tif")
+    soil_code = int(soil_v) if soil_v is not None else None
+    gdd_10 = _safe_sample(WORLDCLIM_DIR / "gdd10.tif")
+    veg_days = _safe_sample(WORLDCLIM_DIR / "veg_days.tif")
+    aridity = _safe_sample(WORLDCLIM_DIR / "aridity.tif")
+    bio_1 = _safe_sample(WORLDCLIM_DIR / "bio_1.tif")
+    bio_12 = _safe_sample(WORLDCLIM_DIR / "bio_12.tif")
+
     return JSONResponse(
         {
             "lat": lat,
@@ -185,6 +222,15 @@ def climatograph(
             "months": list(range(1, 13)),
             "t_celsius": t_values,
             "p_mm": p_values,
+            "elevation_m": elevation_m,
+            "slope_deg": slope_deg,
+            "soil_code": soil_code,
+            "soil_name": WRB_NAMES_RU.get(soil_code) if soil_code else None,
+            "gdd_10": gdd_10,
+            "veg_days": veg_days,
+            "aridity": aridity,
+            "bio_1": bio_1,
+            "bio_12": bio_12,
         }
     )
 
@@ -209,6 +255,28 @@ def elevation(
         "elevation_m": elev_v,
         "slope_deg": slope_v,
         "source": "GMTED2010 30 arc-sec (USGS)",
+    })
+
+
+@app.get("/soiltype")
+def soiltype(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+) -> JSONResponse:
+    """Возвращает категорию почвы (WRB) в точке.
+    Источник: ISRIC SoilGrids 2017 (250m).
+    """
+    src = SOILS_DIR / "soiltype.tif"
+    if not src.exists():
+        raise HTTPException(503, "Почвы ещё не подготовлены (запустите download_soils).")
+    code = _sample(_open_tif(src), lat, lon)
+    code_int = int(code) if code is not None else None
+    return JSONResponse({
+        "lat": lat,
+        "lon": lon,
+        "wrb_code": code_int,
+        "wrb_name": WRB_NAMES_RU.get(code_int, "?") if code_int else None,
+        "source": "ISRIC SoilGrids 2017 — TAXNWRB",
     })
 
 

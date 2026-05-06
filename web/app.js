@@ -179,6 +179,7 @@ const LAYER_DESCRIPTIONS = {
   aridity:  'Индекс аридности P/PET (Торнтуэйт). <0.5 — сухо, 0.5–1 — субгумидно, >1 — гумидно.',
   elevation:'Высота над уровнем моря (GMTED2010 30 arc-sec, ~1 км). От -500 (Каспий) до 5000 м (Тибет, Анды).',
   slope:    'Крутизна склона (°), посчитана из GMTED2010 центральными разностями. Влияет на хозяйственную пригодность и эрозию.',
+  soiltype: 'Категориальный тип почвы по WRB (ISRIC SoilGrids 2017, 250m). 32 класса: чернозёмы, подзолы, бурые лесные, песчаные, аллювиальные, глеевые, торфяники, мерзлота, тропические ферральсоли и т. д.',
 };
 
 function colorOf(cultureId) {
@@ -1285,6 +1286,23 @@ function showClimatograph(data, lat, lng) {
   el.style.display = 'block';
   document.getElementById('climatograph-title').textContent =
     `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  // Сводная панель: рельеф, почва, био-индексы (берём из расширенного
+  // /climatograph endpoint).
+  const fmt = (v, digits = 1, unit = '') => v == null ? '—' : `${(+v).toFixed(digits)}${unit}`;
+  const fmtInt = (v, unit = '') => v == null ? '—' : `${Math.round(+v)}${unit}`;
+  const ctxBox = document.getElementById('climatograph-context');
+  if (ctxBox) {
+    ctxBox.innerHTML = `
+      <div><strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
+      ${data.soil_name ? `<div>почва: ${data.soil_name}</div>` : ''}
+      <div>
+        bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}
+        ${data.gdd_10 != null ? ` · GDD<sub>10</sub> ${fmtInt(data.gdd_10)}` : ''}
+        ${data.aridity != null ? ` · P/PET ${fmt(data.aridity, 2)}` : ''}
+        ${data.veg_days != null ? ` · вегетация ${fmtInt(data.veg_days, ' дн.')}` : ''}
+      </div>
+    `;
+  }
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();

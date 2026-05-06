@@ -171,6 +171,11 @@ def main() -> None:
         mbtiles = PMTILES_DIR / f"{layer}.mbtiles"
         pmtiles = PMTILES_DIR / f"{layer}.pmtiles"
 
+        # Skip if pmtiles already exists и свежее src
+        if pmtiles.exists() and pmtiles.stat().st_mtime >= src.stat().st_mtime:
+            typer.echo(f"  • {layer}: пропуск (pmtiles актуальны)")
+            continue
+
         typer.echo(f"==> {layer} ({cfg['label']})")
         if not rgb.exists():
             _normalize_to_rgb(src, rgb, cfg["vmin"], cfg["vmax"], cfg["cmap"])

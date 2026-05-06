@@ -138,6 +138,9 @@
         <option value="elevation">высота, м</option>
         <option value="slope">крутизна склона, °</option>
       </optgroup>
+      <optgroup label="Почвы (ISRIC SoilGrids WRB)">
+        <option value="soiltype">тип почвы (32 класса WRB)</option>
+      </optgroup>
     </select>
     <div class="muted" style="margin-top:3px;font-size:11px;">↑ ↓ переключают слой</div>
     <div id="layer-desc" class="muted" style="margin-top:4px;font-size:11px;line-height:1.3;"></div>
@@ -264,6 +267,7 @@
       <strong id="climatograph-title">Климатограф</strong>
       <span class="close" onclick="document.getElementById('climatograph').style.display='none'">×</span>
     </div>
+    <div id="climatograph-context" class="muted" style="font-size:11px;line-height:1.5;margin-bottom:6px;color:#bbb;"></div>
     <div class="charts-row">
       <canvas id="climatograph-canvas" width="400" height="220"></canvas>
     </div>
