@@ -1001,6 +1001,8 @@ function drawPolarClimatogram(canvas, t, p) {
   }
 
   // === Осадки — секторные bars (заливка от центра)
+  // Светло-голубой с минимальной непрозрачностью, без обводки —
+  // фон не должен спорить с тёплой T-кривой.
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
     const a0 = a - Math.PI / 12;
@@ -1012,32 +1014,40 @@ function drawPolarClimatogram(canvas, t, p) {
     ctx.lineTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
     ctx.arc(cx, cy, r, a1, a0, true);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(58, 134, 255, 0.45)';
+    ctx.fillStyle = 'rgba(120, 180, 230, 0.30)';
     ctx.fill();
-    ctx.strokeStyle = COLOR_P;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
   }
 
   // === Температура — замкнутый полигон по 12 точкам
-  ctx.beginPath();
+  // Сначала рисуем белый halo, потом саму линию — контраст на синем фоне.
+  const drawTPath = (lineWidth, strokeStyle) => {
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = ang(i);
+      const r = tToR(t[i]);
+      const x = cx + r * Math.cos(a);
+      const y = cy + r * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = strokeStyle;
+    ctx.stroke();
+  };
+  drawTPath(4, 'rgba(255,255,255,0.85)');  // halo
+  drawTPath(2, COLOR_T);                    // основная линия
+  // точки на полигоне
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
     const r = tToR(t[i]);
     const x = cx + r * Math.cos(a);
     const y = cy + r * Math.sin(a);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.strokeStyle = COLOR_T;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // точки на полигоне
-  for (let i = 0; i < 12; i++) {
-    const a = ang(i);
-    const r = tToR(t[i]);
     ctx.beginPath();
-    ctx.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2.5, 0, Math.PI * 2);
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
     ctx.fillStyle = COLOR_T;
     ctx.fill();
   }
