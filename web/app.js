@@ -77,6 +77,23 @@ const CULTURE_COLORS = {
   aksum:             { rgb: '177,89,40',   label: 'Аксум' },
   meroe:             { rgb: '253,191,111', label: 'Мероэ' },
   babylonia:         { rgb: '230,171,2',   label: 'Вавилония' },
+  // эпоха era_a (раннеслав V–VII вв.)
+  early_slavic:      { rgb: '31,120,180',  label: 'Раннеслав. (пражско-корчакская)' },
+  early_slavic_pen:  { rgb: '127,201,127', label: 'Пеньковская (анты)' },
+  early_slavic_kol:  { rgb: '178,223,138', label: 'Колочинская' },
+  balto_slavic:      { rgb: '253,180,98',  label: 'Балто-славянская (тушемля)' },
+  avars:             { rgb: '215,48,39',   label: 'Авары' },
+  great_moravia:     { rgb: '141,160,203', label: 'Великая Моравия' },
+  arab_caliphate:    { rgb: '230,171,2',   label: 'Арабский халифат' },
+  tang:              { rgb: '252,141,98',  label: 'Тан (Китай)' },
+  xianbei:           { rgb: '230,85,13',   label: 'Сяньби' },
+  turks:             { rgb: '117,112,179', label: 'Тюркский каганат' },
+  uighurs:           { rgb: '141,90,43',   label: 'Уйгуры' },
+  finno_ugric_volga: { rgb: '102,166,30',  label: 'Поволжские финно-угры' },
+  franks:            { rgb: '202,178,214', label: 'Франки (Каролинги)' },
+  // прочие не покрытые
+  seima_turbino:     { rgb: '141,90,43',   label: 'Сейминско-Турбинский феномен' },
+  tagar:             { rgb: '205,87,33',   label: 'Тагарская' },
   // эпоха muscovy (россия XV–XVII вв.)
   muscovy:           { rgb: '31,120,180',  label: 'Московское царство' },
   vkl_poland:        { rgb: '202,178,214', label: 'Речь Посполитая (ВКЛ)' },
