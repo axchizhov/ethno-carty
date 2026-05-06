@@ -56,7 +56,7 @@ uv run pytest
 
 Поток данных: **внешние источники → pipelines → `data/processed` → tippecanoe/rasterio → `data/pmtiles` → MapLibre (browser) ↔ FastAPI**.
 
-Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (5 source-layers: `settlements`, `cultures`, `nomadic`, `regions`, `geography`, `osm_historic`):
+Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (7 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`):
 
 1. **Курированные данные** (`catalog/`) — поселения, ареалы культур, кочевые маршруты. Создаются вручную или Claude по академическим источникам. AI-эскизы помечены `derivation: ai_sketch` + `ai_warning`.
 2. **Открытые данные** — Natural Earth (реки, озёра, города, моря, физические зоны, страны), OSM Overpass (`historic=archaeological_site|fort`), Wikidata SPARQL.
@@ -85,7 +85,7 @@ uv run pytest
   - `ai_sketch` — AI-эскиз геометрии (полигоны культур, и т. д.). Обязателен `ai_warning`.
   - `ai_sketch_from_sources` — AI-эскиз с цитатой источника. Обязателен `ai_warning`.
 - **AI-сгенерированные объекты** обязаны иметь `derivation` ∈ `{ai_sketch, ai_sketch_from_sources}` и `ai_warning` с явным текстом. В попапе на фронте предупреждение отображается жёлтой плашкой автоматически, если есть это поле.
-- **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
+- **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/maritime/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
 - **bbox в pipeline'ах** — всегда брать из `pipelines.bbox.BBOX`, не хардкодить координаты в скриптах.
 - **Лимиты внешних API**: Wikidata SPARQL делит bbox на 2D-сетку 18×4 (lon×lat) с 1.5 сек паузой; OSM Overpass — 2D-сетка 20°×36° с fallback на 3 зеркала. Не уменьшать паузы.
 

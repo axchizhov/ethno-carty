@@ -1,0 +1,81 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "dutch_arkhangelsk",
+        "name_ru": "Голландцы и англичане в Архангельск",
+        "name_en": "Dutch and English to Arkhangelsk",
+        "maritime_layer": "trade_route",
+        "date_start": 1553,
+        "date_end": 1700,
+        "description_ru": "С плавания Ричарда Ченслора (1553) и основания Архангельска (1584) — главный торговый путь России. Амстердам / Лондон → Нордкап → Белое море → Архангельск.",
+        "source_short": "Wijnroks 2003",
+        "data_source": "ai_sketch",
+        "ai_warning": "Маршрут схематичен."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[4.90, 52.37], [0.10, 51.50], [0.50, 60.00], [10.00, 67.00], [25.78, 71.17], [33.05, 69.00], [40.55, 64.55]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "ottoman_black_sea",
+        "name_ru": "Османская Чёрное море",
+        "name_en": "Ottoman Black Sea",
+        "maritime_layer": "trade_route",
+        "date_start": 1475,
+        "date_end": 1700,
+        "description_ru": "После взятия Кафы (1475) Чёрное море превратилось в внутреннее озеро Османов. Стамбул ↔ Кафа, Аккерман, Очаков, Азов; в 1696 Пётр I взял Азов и временно прорвался.",
+        "source_short": "İnalcık 1973",
+        "data_source": "ai_sketch",
+        "ai_warning": "Сводный маршрут."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[28.98, 41.02], [30.27, 46.18], [35.39, 45.25], [39.42, 47.22], [41.62, 41.65]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "portuguese_carreira",
+        "name_ru": "Carreira da Índia",
+        "name_en": "Portuguese Carreira da Índia",
+        "maritime_layer": "trade_route",
+        "date_start": 1498,
+        "date_end": 1700,
+        "description_ru": "Лиссабон → Кабо-Верде → юг Атлантики → мыс Доброй Надежды → Мозамбик → Гоа. Открыта Васко да Гамой (1498); один из главных морских путей XVI века.",
+        "source_short": "Subrahmanyam 1993",
+        "data_source": "ai_sketch",
+        "ai_warning": "Маршрут схематичен; реальный путь отклонялся в Атлантике из-за пассатов."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-9.13, 38.72], [-23.50, 15.10], [-30.00, -15.00], [18.40, -33.92], [40.20, -19.85], [73.85, 15.50]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "spanish_atlantic",
+        "name_ru": "Carrera de Indias (испанский Атлантик)",
+        "name_en": "Spanish Carrera de Indias",
+        "maritime_layer": "trade_route",
+        "date_start": 1503,
+        "date_end": 1700,
+        "description_ru": "Севилья / Кадис → Канарские острова → Карибы (Гавана, Веракрус, Картахена) → возврат через Бермуды и Азоры. Главная серебряная ось мира.",
+        "source_short": "Pérez-Mallaína 1998",
+        "data_source": "ai_sketch",
+        "ai_warning": "Линия обобщённая."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-6.30, 36.55], [-15.40, 28.10], [-66.00, 18.20], [-82.36, 23.13], [-96.10, 19.20], [-75.54, 10.40], [-64.70, 32.30], [-25.50, 37.74], [-6.30, 36.55]]
+      }
+    }
+  ]
+}

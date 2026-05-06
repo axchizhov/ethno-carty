@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SETTLEMENTS_DIR = ROOT / "catalog" / "settlements"
 CULTURES_DIR = ROOT / "catalog" / "cultures"
 NOMADIC_DIR = ROOT / "catalog" / "nomadic"
+MARITIME_DIR = ROOT / "catalog" / "maritime"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
 OSM_HISTORIC_FILE = ROOT / "catalog" / "raw" / "osm_historic.geojson"
@@ -140,6 +141,25 @@ def _nomadic_to_geojson(out_path: Path) -> int:
     return len(features)
 
 
+def _maritime_to_geojson(out_path: Path) -> int:
+    features = []
+    if not MARITIME_DIR.exists():
+        out_path.write_text(
+            json.dumps({"type": "FeatureCollection", "features": []}, ensure_ascii=False)
+        )
+        return 0
+    for gj_path in sorted(MARITIME_DIR.glob("*.geojson")):
+        era_id = _era_id_from_filename(gj_path.stem)
+        data = json.loads(gj_path.read_text())
+        for feat in data.get("features", []):
+            feat.setdefault("properties", {})["era_id"] = era_id
+            features.append(feat)
+    out_path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
+    )
+    return len(features)
+
+
 def _era_id_from_filename(stem: str) -> str:
     # era_B_rus_8_10c → era_b
     # era_A_slavic_5_7c → era_a
@@ -151,7 +171,7 @@ def _era_id_from_filename(stem: str) -> str:
 
 
 def _run_tippecanoe(
-    settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path,
+    settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path, maritime_gj: Path,
     regions_gj: Path, geography_gj: Path, osm_gj: Path, out_pmtiles: Path
 ) -> None:
     if shutil.which("tippecanoe") is None:
@@ -169,6 +189,7 @@ def _run_tippecanoe(
         "-L", json.dumps({"file": str(settlements_gj), "layer": "settlements"}),
         "-L", json.dumps({"file": str(cultures_gj), "layer": "cultures"}),
         "-L", json.dumps({"file": str(nomadic_gj), "layer": "nomadic"}),
+        "-L", json.dumps({"file": str(maritime_gj), "layer": "maritime"}),
         "-L", json.dumps({"file": str(regions_gj), "layer": "regions"}),
         "-L", json.dumps({"file": str(geography_gj), "layer": "geography"}),
         "-L", json.dumps({"file": str(osm_gj), "layer": "osm_historic"}),
@@ -186,12 +207,14 @@ def main() -> None:
         s_gj = tmp_path / "settlements.geojson"
         c_gj = tmp_path / "cultures.geojson"
         n_gj = tmp_path / "nomadic.geojson"
+        m_gj = tmp_path / "maritime.geojson"
         r_gj = tmp_path / "regions.geojson"
         g_gj = tmp_path / "geography.geojson"
         o_gj = tmp_path / "osm_historic.geojson"
         n_s = _settlements_to_geojson(s_gj, regions)
         n_c = _cultures_to_geojson(c_gj)
         n_n = _nomadic_to_geojson(n_gj)
+        n_m = _maritime_to_geojson(m_gj)
         if REGIONS_FILE.exists():
             shutil.copy(REGIONS_FILE, r_gj)
         else:
@@ -206,10 +229,11 @@ def main() -> None:
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")
         typer.echo(f"  • nomadic:      {n_n} объектов")
+        typer.echo(f"  • maritime:     {n_m} морских путей")
         typer.echo(f"  • geography:    {n_g} объектов (Natural Earth)")
         typer.echo(f"  • osm_historic: {n_o} объектов (archaeological_site + fort)")
         out = PMTILES_DIR / "vectors.pmtiles"
-        _run_tippecanoe(s_gj, c_gj, n_gj, r_gj, g_gj, o_gj, out)
+        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, out)
         typer.echo(f"  ✓ {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.2f} МБ)")
 
 

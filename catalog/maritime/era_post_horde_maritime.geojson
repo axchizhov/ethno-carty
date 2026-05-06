@@ -1,0 +1,81 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "tea_clipper",
+        "name_ru": "Чайные клиперы",
+        "name_en": "Tea Clippers",
+        "maritime_layer": "trade_route",
+        "date_start": 1700,
+        "date_end": 1869,
+        "description_ru": "Гуанчжоу (Кантон) → Малаккский пролив → мыс Доброй Надежды → Лондон. После 1869 г. вытеснены пароходами через Суэцкий канал.",
+        "source_short": "MacGregor 1983",
+        "data_source": "ai_sketch",
+        "ai_warning": "Линия обобщённая."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[113.30, 23.10], [104.00, 1.30], [80.40, 8.50], [40.20, -19.85], [18.40, -33.92], [-25.50, 37.74], [0.10, 51.50]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "russian_pacific",
+        "name_ru": "Русские в Тихом океане",
+        "name_en": "Russian Pacific",
+        "maritime_layer": "exploration",
+        "date_start": 1648,
+        "date_end": 1860,
+        "description_ru": "С плавания Семёна Дежнёва вокруг Чукотки (1648) к Берингу и Чирикову (1741, открытие Аляски), Российско-Американская компания (1799–1867), порты Аян, Петропавловск, Ситха.",
+        "source_short": "Postnikov 2002",
+        "data_source": "ai_sketch",
+        "ai_warning": "Сводный маршрут."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[140.00, 70.00], [170.50, 66.00], [-170.00, 65.00], [-150.00, 60.50], [-135.30, 57.05], [-122.40, 37.80], [158.65, 53.02], [137.00, 50.00]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "manila_galleon",
+        "name_ru": "Манильский галеон",
+        "name_en": "Manila Galleon",
+        "maritime_layer": "trade_route",
+        "date_start": 1565,
+        "date_end": 1815,
+        "description_ru": "Акапулько ↔ Манила, через Тихий океан 250 лет. Серебро Потоси за китайский шёлк и фарфор. Самый длинный регулярный морской маршрут до пара.",
+        "source_short": "Schurz 1939",
+        "data_source": "ai_sketch",
+        "ai_warning": "Линия обобщённая."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-99.90, 16.85], [-150.00, 25.00], [180.00, 35.00], [140.00, 38.00], [120.95, 14.60]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "transatlantic_slave",
+        "name_ru": "Атлантическая работорговля",
+        "name_en": "Atlantic slave trade",
+        "maritime_layer": "trade_route",
+        "date_start": 1500,
+        "date_end": 1850,
+        "description_ru": "Треугольник: Европа (Ливерпуль, Бордо) → Западная Африка (Бенин, Бонни) → Карибы и Бразилия → возврат с сахаром, табаком, ромом. ~12.5 млн вывезенных.",
+        "source_short": "Eltis 2010",
+        "data_source": "ai_sketch",
+        "ai_warning": "Сводный маршрут; одна линия не отражает разнообразие."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-3.00, 53.40], [-17.50, 14.70], [3.40, 6.50], [-43.20, -22.90], [-66.00, 18.20], [-77.00, 35.00], [-9.20, 38.70], [-3.00, 53.40]]
+      }
+    }
+  ]
+}

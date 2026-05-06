@@ -1,0 +1,86 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "roman_med",
+        "name_ru": "Римское Mare Nostrum",
+        "name_en": "Roman Mediterranean (Mare Nostrum)",
+        "maritime_layer": "trade_route",
+        "date_start": -100,
+        "date_end": 300,
+        "description_ru": "Главная зерновая ось: Александрия → Остия (флот anonna). Дополнительные пути: Карфаген → Остия, Гадес → Остия, Эфес → Коринф; Чёрное море через Византий.",
+        "source_short": "Casson 1995",
+        "data_source": "ai_sketch",
+        "ai_warning": "Линии обобщённые."
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [[29.92, 31.20], [12.30, 41.75]],
+          [[10.32, 36.85], [12.30, 41.75]],
+          [[-6.30, 36.55], [12.30, 41.75]],
+          [[27.30, 37.94], [22.93, 37.94], [12.30, 41.75]]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "monsoon_indian_ocean",
+        "name_ru": "Муссонная торговля Индийского океана",
+        "name_en": "Monsoon Indian Ocean trade",
+        "maritime_layer": "trade_route",
+        "date_start": -50,
+        "date_end": 600,
+        "description_ru": "После открытия муссонов Гиппалом (~50 BCE) — прямые рейсы Береника (Egypt) → Музирис (Малабар) и Барбарикум (Инд). Описано в Periplus Maris Erythraei.",
+        "source_short": "Casson 1989; Sidebotham 2011",
+        "data_source": "ai_sketch",
+        "ai_warning": "Маршрут схематичен."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[35.48, 23.92], [43.70, 12.65], [50.20, 12.50], [60.0, 16.0], [67.20, 24.95], [73.85, 15.50], [76.27, 9.97]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "parthian_persian_gulf",
+        "name_ru": "Парфия — Персидский залив",
+        "name_en": "Parthian Persian Gulf",
+        "maritime_layer": "trade_route",
+        "date_start": -200,
+        "date_end": 250,
+        "description_ru": "Харакс Спасину (низовья Тигра) → Бахрейн → Оман → Индия. Альтернатива римской Красноморской ветке; контролировалась Парфией и Характеной.",
+        "source_short": "Cobb 2018",
+        "data_source": "ai_sketch",
+        "ai_warning": "Маршрут схематичен."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[47.95, 30.50], [50.55, 26.20], [56.50, 24.50], [60.50, 22.50], [68.85, 24.85], [73.85, 15.50]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "route_id": "han_south_china_sea",
+        "name_ru": "Китай Хань — Юго-Восточная Азия",
+        "name_en": "Han China — Southeast Asia",
+        "maritime_layer": "trade_route",
+        "date_start": -100,
+        "date_end": 220,
+        "description_ru": "Цзяочжи (совр. Ханой) и Хэпу → перешеек Кра → Фунань (Окэо). Первое посольство Рима в Китай (166 CE) пришло этим путём.",
+        "source_short": "Hill 2009",
+        "data_source": "ai_sketch",
+        "ai_warning": "Маршрут схематичен."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[110.25, 21.65], [105.85, 21.03], [108.20, 16.05], [102.70, 8.50], [98.40, 7.90], [105.10, 10.20]]
+      }
+    }
+  ]
+}

@@ -209,6 +209,7 @@ let regions = [];
 const enabledCultures = new Set(Object.keys(CULTURE_COLORS));
 let aiPolygonsVisible = false;
 let nomadicVisible = false;
+let maritimeVisible = false;
 let regionsVisible = false;
 let geographyVisible = true;
 let geographyClickable = false;
@@ -253,6 +254,16 @@ const NOMADIC_LAYERS = [
   'nomadic-directional-arrows',
 ];
 
+const MARITIME_LAYERS = ['maritime-route', 'maritime-arrows'];
+
+const MARITIME_LABELS = {
+  trade_route:  '⚓ торговый путь',
+  colonization: '🏛 колонизация',
+  exploration:  '🧭 разведка / открытие',
+  raid:         '⚔ набеги',
+  military:     '🛡 военный',
+};
+
 const eraSelect = document.getElementById('era-select');
 const chronologySelect = document.getElementById('chronology-select');
 const chronologyDesc = document.getElementById('chronology-desc');
@@ -262,6 +273,7 @@ const eraDates = document.getElementById('era-dates');
 const cultureList = document.getElementById('culture-list');
 const showAiPolygons = document.getElementById('show-ai-polygons');
 const showNomadic = document.getElementById('show-nomadic');
+const showMaritime = document.getElementById('show-maritime');
 const showRegions = document.getElementById('show-regions');
 const showGeography = document.getElementById('show-geography');
 const geoClickable = document.getElementById('geo-clickable');
@@ -430,6 +442,13 @@ function applyFilters() {
     const typeFilter = ['==', ['get', 'nomadic_layer'], NOMADIC_LAYER_TYPE[layerId]];
     map.setFilter(layerId, ['all', typeFilter, eraFilter, nomadicCultureFilter]);
     map.setLayoutProperty(layerId, 'visibility', nomadicVisible ? 'visible' : 'none');
+  }
+  // Морские пути: только по фильтру эпохи (без культурного фильтра — у морских
+  // путей нет culture_id; они привязаны к конкретным датам).
+  for (const layerId of MARITIME_LAYERS) {
+    if (!map.getLayer(layerId)) continue;
+    map.setFilter(layerId, eraFilter);
+    map.setLayoutProperty(layerId, 'visibility', maritimeVisible ? 'visible' : 'none');
   }
   // Слой регионов
   for (const lid of ['regions-fill', 'regions-outline', 'regions-labels']) {
@@ -651,6 +670,10 @@ showAiPolygons.addEventListener('change', () => {
 });
 showNomadic.addEventListener('change', () => {
   nomadicVisible = showNomadic.checked;
+  applyFilters();
+});
+showMaritime.addEventListener('change', () => {
+  maritimeVisible = showMaritime.checked;
   applyFilters();
 });
 showRegions.addEventListener('change', () => {
@@ -934,6 +957,25 @@ for (const lid of ['nomadic-summer', 'nomadic-winter',
   map.on('mouseenter', lid, () => map.getCanvas().style.cursor = 'help');
   map.on('mouseleave', lid, () => map.getCanvas().style.cursor = '');
 }
+
+map.on('click', 'maritime-route', (e) => {
+  const f = e.features[0];
+  const p = f.properties || {};
+  const layerLabel = MARITIME_LABELS[p.maritime_layer] || p.maritime_layer || '';
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name_ru || p.route_id || '(без названия)'} ${dataSourceBadge(p.data_source)}</h3>
+      <div class="meta">${layerLabel}</div>
+      ${(p.date_start != null && p.date_end != null)
+        ? `<div class="meta">${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}</div>` : ''}
+      ${p.ai_warning ? `<div class="ai-warning">⚠ ${p.ai_warning}</div>` : ''}
+      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
+      ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'maritime-route', () => map.getCanvas().style.cursor = 'pointer');
+map.on('mouseleave', 'maritime-route', () => map.getCanvas().style.cursor = '');
 
 map.on('mouseenter', 'settlements', () => map.getCanvas().style.cursor = 'pointer');
 map.on('mouseleave', 'settlements', () => map.getCanvas().style.cursor = '');

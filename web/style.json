@@ -211,26 +211,38 @@
       "type": "symbol",
       "source": "vectors",
       "source-layer": "geography",
-      "filter": ["==", ["get", "geo_type"], "river_arrow"],
+      "filter": ["all",
+        ["==", ["get", "geo_type"], "river"],
+        ["<=", ["coalesce", ["to-number", ["get", "scalerank"]], 99], 6]
+      ],
       "minzoom": 2,
       "layout": {
-        "text-field": "→",
+        "symbol-placement": "line",
+        "symbol-spacing": [
+          "interpolate", ["linear"], ["zoom"],
+          2, 110,
+          5, 160,
+          9, 240
+        ],
+        "text-field": "▶",
         "text-size": [
           "interpolate", ["linear"], ["zoom"],
-          2, 12,
-          5, 16,
-          8, 22,
-          10, 26
+          2, 13,
+          5, 18,
+          8, 24,
+          10, 28
         ],
-        "text-rotate": ["-", ["to-number", ["get", "bearing"]], 90],
         "text-rotation-alignment": "map",
+        "text-pitch-alignment": "map",
+        "text-keep-upright": false,
         "text-allow-overlap": true,
         "text-ignore-placement": true
       },
       "paint": {
         "text-color": "#1c4a6e",
         "text-halo-color": "#fff",
-        "text-halo-width": 2.0
+        "text-halo-width": 2.0,
+        "text-opacity": 0.95
       }
     },
     {
@@ -529,15 +541,75 @@
       "layout": {
         "visibility": "none",
         "symbol-placement": "line",
-        "symbol-spacing": 80,
+        "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 2, 80, 6, 120, 9, 180],
         "text-field": "▶",
-        "text-size": 16,
-        "text-keep-upright": false
+        "text-size": ["interpolate", ["linear"], ["zoom"], 2, 16, 6, 22, 9, 28],
+        "text-rotation-alignment": "map",
+        "text-pitch-alignment": "map",
+        "text-keep-upright": false,
+        "text-allow-overlap": true,
+        "text-ignore-placement": true
       },
       "paint": {
         "text-color": "#c1121f",
         "text-halo-color": "#fff",
-        "text-halo-width": 1.0
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "maritime-route",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "maritime",
+      "layout": {
+        "visibility": "none",
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match", ["get", "maritime_layer"],
+          "trade_route", "#1f78b4",
+          "colonization", "#33a02c",
+          "exploration", "#ff7f00",
+          "raid", "#c1121f",
+          "military", "#6a3d9a",
+          "#0277bd"
+        ],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1.6, 6, 2.6, 9, 3.4],
+        "line-opacity": 0.85,
+        "line-dasharray": [4, 2]
+      }
+    },
+    {
+      "id": "maritime-arrows",
+      "type": "symbol",
+      "source": "vectors",
+      "source-layer": "maritime",
+      "layout": {
+        "visibility": "none",
+        "symbol-placement": "line",
+        "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 2, 110, 6, 160, 9, 220],
+        "text-field": "▶",
+        "text-size": ["interpolate", ["linear"], ["zoom"], 2, 14, 6, 20, 9, 26],
+        "text-rotation-alignment": "map",
+        "text-pitch-alignment": "map",
+        "text-keep-upright": false,
+        "text-allow-overlap": true,
+        "text-ignore-placement": true
+      },
+      "paint": {
+        "text-color": [
+          "match", ["get", "maritime_layer"],
+          "trade_route", "#1f78b4",
+          "colonization", "#33a02c",
+          "exploration", "#ff7f00",
+          "raid", "#c1121f",
+          "military", "#6a3d9a",
+          "#0277bd"
+        ],
+        "text-halo-color": "#fff",
+        "text-halo-width": 2.0
       }
     },
     {
