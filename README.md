@@ -30,6 +30,7 @@
 - **Минералы** — USGS MRDS, 167 тыс. подтверждённых месторождений (Producer/Past Producer/Plant) в 4 категориях: чёрные/цветные/драгоценные/неметаллы.
 - **Рельеф** — GMTED2010 30 arc-sec (USGS): высота над уровнем моря (-500…5000 м, цвет terrain) и крутизна склона (0…30°, magma). Опционально как климатический слой.
 - **Почвы** — ISRIC SoilGrids 2017, тип почвы по WRB Reference Soil Group (32 класса: чернозёмы, подзолы, бурые лесные, песчаные, аллювий, торфы, мерзлота, ферральсоли и т. д.). 250m оригинал, агрегирован до 5 km.
+- **HYDE 3.3** — историческое землепользование (Klein Goldewijk, Утрехтский ун-т). 3 переменные × 9 ключевых дат (10000 BCE → 2000 CE): плотность населения (log-scale viridis, чел./км²), доля пахоты (YlGn, 0..1), доля пастбищ (OrRd, 0..1). При смене эпохи слой автоматически переключается на ближайшую доступную дату HYDE.
 - **OSM Historic** — 11k+ объектов `archaeological_site` и `fort` (опционально, без датировки).
 - **AI-сгенерированные слои** (с явным предупреждением в попапе):
   - Полигоны культурных ареалов для эпохи Б (15 культур: Древняя Русь, Хазария, Волжская Булгария, Византия и др.).
@@ -178,6 +179,7 @@ uv run python scripts/run.py            # → http://localhost:8000/
 | [USGS MRDS](https://mrdata.usgs.gov/mrds/) | глобальные месторождения (~305 тыс. записей; используем подтверждённые ~167 тыс.) | public domain |
 | [GMTED2010](https://www.usgs.gov/coastal-changes-and-impacts/gmted2010) | DEM 30 arc-sec mean elevation глобально (USGS) | public domain |
 | [ISRIC SoilGrids 2017](https://files.isric.org/soilgrids/) | тип почвы WRB, TAXNWRB 250m | CC-BY 4.0 |
+| [HYDE 3.3](https://landuse.sites.uu.nl/hyde-project/) | историч. население / пахоты / пастбища (Klein Goldewijk) | CC-BY-NC-SA 4.0 |
 | [Wikidata SPARQL](https://query.wikidata.org/) | поселения и города | CC0 |
 | [OpenStreetMap (Overpass)](https://overpass-api.de/) | archaeological_site, fort | ODbL |
 | [ESRI World Hillshade / Physical](https://services.arcgisonline.com/) | подложка рельефа | свободно для нон-комм |

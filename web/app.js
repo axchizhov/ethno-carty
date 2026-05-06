@@ -223,6 +223,63 @@ let bordersVisible = false;
 let osmHistoricVisible = false;
 let biomesVisible = false;
 let mineralsVisible = false;
+let hydeVisible = false;
+let hydeVar = 'popd';
+
+// HYDE 3.3 годы и формат имён файлов: hyde_<var>_<label>.pmtiles
+const HYDE_YEARS = [
+  { year: -10000, label: '10000BC' },
+  { year: -3000,  label: '3000BC'  },
+  { year: -1000,  label: '1000BC'  },
+  { year: 0,      label: '0AD'     },
+  { year: 1000,   label: '1000AD'  },
+  { year: 1500,   label: '1500AD'  },
+  { year: 1700,   label: '1700AD'  },
+  { year: 1900,   label: '1900AD'  },
+  { year: 2000,   label: '2000AD'  },
+];
+
+function nearestHydeYear() {
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return HYDE_YEARS[HYDE_YEARS.length - 1];
+  const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
+  let best = HYDE_YEARS[0];
+  let bestDist = Math.abs(mid - best.year);
+  for (const y of HYDE_YEARS.slice(1)) {
+    const d = Math.abs(mid - y.year);
+    if (d < bestDist) { best = y; bestDist = d; }
+  }
+  return best;
+}
+
+function formatHydeYear(year) {
+  return year < 0 ? `${-year} BCE` : `${year} CE`;
+}
+
+function applyHydeLayer() {
+  const layerId = 'hyde-overlay';
+  const sourceId = 'hyde-source';
+  if (map.getLayer(layerId)) map.removeLayer(layerId);
+  if (map.getSource(sourceId)) map.removeSource(sourceId);
+  if (!hydeVisible) return;
+  const yr = nearestHydeYear();
+  const pmtilesName = `hyde_${hydeVar}_${yr.label}.pmtiles`;
+  const yrInfo = document.getElementById('hyde-year-info');
+  if (yrInfo) yrInfo.textContent = `срез: ${formatHydeYear(yr.year)} (ближайший к эпохе)`;
+  map.addSource(sourceId, {
+    type: 'raster',
+    url: `pmtiles:///pmtiles/${pmtilesName}`,
+    tileSize: 256,
+  });
+  // Подложить под точки поселений и над климатом, чтобы было читаемо.
+  const beforeLayer = map.getLayer('settlements') ? 'settlements' : null;
+  map.addLayer({
+    id: layerId,
+    type: 'raster',
+    source: sourceId,
+    paint: { 'raster-opacity': 0.65 },
+  }, beforeLayer);
+}
 
 const GEOGRAPHY_CLICK_LAYERS = [
   'geography-rivers',
@@ -289,6 +346,8 @@ const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
 const showBiomes = document.getElementById('show-biomes');
 const showMinerals = document.getElementById('show-minerals');
+const showHyde = document.getElementById('show-hyde');
+const hydeVarSelect = document.getElementById('hyde-var');
 
 // 4. Загрузка хронологий и эпох с бэкенда
 async function loadChronologies() {
@@ -561,6 +620,7 @@ eraSelect.addEventListener('change', () => {
   currentEra = eraSelect.value;
   updateEraDesc();
   applyFilters();
+  if (hydeVisible) applyHydeLayer();
 });
 
 chronologySelect.addEventListener('change', () => {
@@ -609,6 +669,7 @@ document.addEventListener('keydown', (e) => {
     eraSelect.value = currentEra;
     updateEraDesc();
     applyFilters();
+    if (hydeVisible) applyHydeLayer();
     e.preventDefault();
     return;
   }
@@ -746,6 +807,17 @@ showMinerals.addEventListener('change', () => {
   }
   const legend = document.getElementById('minerals-legend');
   if (legend) legend.style.display = mineralsVisible ? 'block' : 'none';
+});
+
+showHyde.addEventListener('change', () => {
+  hydeVisible = showHyde.checked;
+  document.getElementById('hyde-controls').style.display = hydeVisible ? 'block' : 'none';
+  applyHydeLayer();
+});
+
+hydeVarSelect.addEventListener('change', () => {
+  hydeVar = hydeVarSelect.value;
+  applyHydeLayer();
 });
 
 const MINERAL_LABELS = {

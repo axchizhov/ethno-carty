@@ -214,6 +214,18 @@
       <input type="checkbox" id="show-minerals">
       Минералы (USGS MRDS, ~167 тыс.)
     </label>
+    <label>
+      <input type="checkbox" id="show-hyde">
+      HYDE 3.3 — историческое землепользование
+    </label>
+    <div id="hyde-controls" style="display:none;margin:4px 0 6px 22px;">
+      <select id="hyde-var" style="width:100%;font-size:12px;padding:2px;">
+        <option value="popd">плотность населения, чел./км²</option>
+        <option value="cropland">доля пахоты</option>
+        <option value="grazing">доля пастбищ</option>
+      </select>
+      <div class="muted" id="hyde-year-info" style="font-size:11px;margin-top:3px;"></div>
+    </div>
     <div id="minerals-legend" class="koppen-legend" style="display:none;">
       <div class="muted" style="margin-bottom:4px;">Группы commodity:</div>
       <div class="koppen-row"><span class="sw" style="background:#525252"></span>чёрные (Fe, Mn, Cr, Ti, Ni, Co, V)</div>
