@@ -951,7 +951,9 @@ map.on('dblclick', async (e) => {
 function drawPolarClimatogram(canvas, t, p) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
+  // Принудительно белый фон canvas, чтобы не зависеть от тёмной системы.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2;
   const rOuter = Math.min(W, H) / 2 - 30;
   const rInner = 25;
@@ -969,8 +971,8 @@ function drawPolarClimatogram(canvas, t, p) {
   const tToR = (v) => rInner + ((v - tLow) / (tHigh - tLow)) * (rOuter - rInner);
   const pToR = (v) => rInner + (v / pMax) * (rOuter - rInner);
 
-  // Угол: январь = -90° (вверх), по часовой стрелке
-  const ang = (i) => (-Math.PI / 2) + (i * Math.PI / 6);
+  // Угол: январь = -90° (вверх), ПРОТИВ часовой стрелки
+  const ang = (i) => (-Math.PI / 2) - (i * Math.PI / 6);
 
   // === Концентрические окружности и метки T (-20, -10, 0, 10, 20...)
   ctx.font = '9px -apple-system, system-ui, sans-serif';
@@ -1000,21 +1002,21 @@ function drawPolarClimatogram(canvas, t, p) {
     ctx.stroke();
   }
 
-  // === Осадки — секторные bars (заливка от центра)
-  // Светло-голубой с минимальной непрозрачностью, без обводки —
-  // фон не должен спорить с тёплой T-кривой.
+  // === Осадки — секторные bars (заливка от центра).
+  // Сектор симметричен относительно ang(i): [a-π/12 ; a+π/12]. arc() рисуем
+  // в "обратном" направлении для CCW схемы — поэтому используем counter=true.
   for (let i = 0; i < 12; i++) {
     const a = ang(i);
-    const a0 = a - Math.PI / 12;
-    const a1 = a + Math.PI / 12;
+    const a0 = a + Math.PI / 12;  // более "ранний" угол по CCW
+    const a1 = a - Math.PI / 12;
     const r = pToR(p[i]);
     ctx.beginPath();
     ctx.moveTo(cx + rInner * Math.cos(a0), cy + rInner * Math.sin(a0));
-    ctx.arc(cx, cy, rInner, a0, a1);
+    ctx.arc(cx, cy, rInner, a0, a1, true);
     ctx.lineTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
-    ctx.arc(cx, cy, r, a1, a0, true);
+    ctx.arc(cx, cy, r, a1, a0, false);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(120, 180, 230, 0.30)';
+    ctx.fillStyle = 'rgba(58, 134, 255, 0.30)';
     ctx.fill();
   }
 
@@ -1074,6 +1076,10 @@ function drawPolarClimatogram(canvas, t, p) {
 
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
+  // Принудительно светлая тема + белый фон inline (побеждает любые системные dark-стили).
+  el.style.backgroundColor = '#ffffff';
+  el.style.color = '#222222';
+  el.style.colorScheme = 'light';
   el.style.display = 'block';
   document.getElementById('climatograph-title').textContent =
     `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
