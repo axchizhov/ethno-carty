@@ -949,10 +949,11 @@ map.on('dblclick', async (e) => {
 });
 
 // Фиксированные глобальные шкалы для климатографа — для прямого сравнения точек.
-// Покрывают почти весь обитаемый диапазон Земли.
-const CLIM_T_MIN = -50;   // °C
-const CLIM_T_MAX = 35;
-const CLIM_P_MAX = 400;   // мм/мес
+// Покрывают типичный обитаемый диапазон. Экстремумы (Якутия −50, муссоны 400+)
+// клипируются — фактические значения показаны в подписях как «факт XX..YY».
+const CLIM_T_MIN = -40;   // °C
+const CLIM_T_MAX = 30;
+const CLIM_P_MAX = 200;   // мм/мес
 
 // Цвета climatograph — Wong / IBM color-blind safe pair.
 // Хорошо различимы при deuteranopia/protanopia/tritanopia.
