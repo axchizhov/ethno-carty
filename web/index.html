@@ -73,13 +73,22 @@
 
     <h2>Климат</h2>
     <select id="layer-select">
-      <option value="koppen">Кеппен-Гейгер (зоны)</option>
-      <option value="tavg_01">T января</option>
-      <option value="tavg_07">T июля</option>
-      <option value="prec_07">осадки июля</option>
-      <option value="bio_4">сезонность T (bio4)</option>
-      <option value="bio_15">сезонность осадков (bio15)</option>
+      <optgroup label="Климатические зоны">
+        <option value="koppen">Кеппен-Гейгер (зоны)</option>
+      </optgroup>
+      <optgroup label="Температура по месяцам">
+        <option value="tavg_01">T января</option>
+        <option value="tavg_07">T июля</option>
+      </optgroup>
+      <optgroup label="Осадки по месяцам">
+        <option value="prec_07">осадки июля</option>
+      </optgroup>
+      <optgroup label="Биоклиматические (Hijmans)">
+        <option value="bio_4">bio4 — сезонность T</option>
+        <option value="bio_15">bio15 — сезонность осадков</option>
+      </optgroup>
     </select>
+    <div class="muted" style="margin-top:3px;font-size:11px;">↑ ↓ переключают слой</div>
     <div id="layer-status" class="layer-status">…</div>
     <div id="koppen-legend" class="koppen-legend" style="display:none">
       <div class="muted" style="margin-bottom:4px;">Зоны Кеппена-Гейгера:</div>

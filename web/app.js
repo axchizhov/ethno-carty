@@ -380,42 +380,65 @@ chronologySelect.addEventListener('change', () => {
   applyFilters();
 });
 
-// Стрелки ←/→ переключают эпохи. Esc сбрасывает выбор и подсветку.
-// Игнорируем когда фокус в input/select/textarea.
+// Клавиатурные шорткаты:
+//   ←/→ — эпохи
+//   ↑/↓ — климатический слой (с пропуском optgroup-меток)
+//   Esc — сброс выбора и попапов
+function climateLayerOptions() {
+  // Возвращает плоский список <option> из layer-select (с любого уровня optgroup).
+  return Array.from(layerSelect.querySelectorAll('option'));
+}
+
 document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
 
   if (e.key === 'Escape') {
     if (currentGeoPopup) {
-      currentGeoPopup.remove();   // его close-обработчик сбросит highlight
+      currentGeoPopup.remove();
       currentGeoPopup = null;
     } else {
       clearGeoHighlight();
     }
-    // Закрываем все остальные открытые попапы (settlement, ai, nomadic и т. д.)
     document.querySelectorAll('.maplibregl-popup').forEach(el => {
       const closeBtn = el.querySelector('.maplibregl-popup-close-button');
       if (closeBtn) closeBtn.click();
     });
-    // Климатограф тоже скрываем
     const cg = document.getElementById('climatograph');
     if (cg) cg.style.display = 'none';
     e.preventDefault();
     return;
   }
 
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  if (!eras.length) return;
-  const idx = eras.findIndex(x => x.id === currentEra);
-  if (idx < 0) return;
-  const next = e.key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(eras.length - 1, idx + 1);
-  if (next === idx) return;
-  currentEra = eras[next].id;
-  eraSelect.value = currentEra;
-  updateEraDesc();
-  applyFilters();
-  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (!eras.length) return;
+    const idx = eras.findIndex(x => x.id === currentEra);
+    if (idx < 0) return;
+    const next = e.key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(eras.length - 1, idx + 1);
+    if (next === idx) return;
+    currentEra = eras[next].id;
+    eraSelect.value = currentEra;
+    updateEraDesc();
+    applyFilters();
+    e.preventDefault();
+    return;
+  }
+
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const opts = climateLayerOptions();
+    if (!opts.length) return;
+    const idx = opts.findIndex(o => o.value === currentLayer);
+    if (idx < 0) return;
+    const next = e.key === 'ArrowUp' ? Math.max(0, idx - 1) : Math.min(opts.length - 1, idx + 1);
+    if (next === idx) return;
+    currentLayer = opts[next].value;
+    layerSelect.value = currentLayer;
+    document.getElementById('koppen-legend').style.display =
+      currentLayer === 'koppen' ? 'block' : 'none';
+    applyClimateLayer();
+    e.preventDefault();
+    return;
+  }
 });
 layerSelect.addEventListener('change', () => {
   currentLayer = layerSelect.value;
