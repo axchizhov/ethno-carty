@@ -6,52 +6,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <style>
-    html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif; }
+    /* Единая тёмная тема. Базовая палитра (не CSS-vars — нет нужды в тоггле). */
+    html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif;
+                 background: #1a1a1a; color: #eaeaea; }
     #map { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
     .panel {
       position: absolute; top: 12px; left: 12px; z-index: 10;
-      background: rgba(255,255,255,0.96); border-radius: 6px;
-      padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      background: rgba(26,26,26,0.94);
+      color: #eaeaea;
+      border-radius: 6px;
+      padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.55);
       max-width: 300px; max-height: calc(100vh - 24px);
       overflow-y: auto;
       font-size: 13px;
     }
-    .panel h1 { font-size: 16px; margin: 0 0 6px; }
-    .panel h2 { font-size: 13px; margin: 12px 0 4px; color: #444; text-transform: uppercase; letter-spacing: 0.5px; }
-    .panel label { display: block; margin: 4px 0; }
-    .panel select { width: 100%; padding: 4px; }
-    .panel .muted { color: #666; font-size: 12px; line-height: 1.4; }
+    .panel h1 { font-size: 16px; margin: 0 0 6px; color: #f6f6f6; }
+    .panel h2 { font-size: 13px; margin: 12px 0 4px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
+    .panel label { display: block; margin: 4px 0; color: #d8d8d8; }
+    .panel select, .panel input[type="checkbox"] { color-scheme: dark; }
+    .panel select {
+      width: 100%; padding: 4px;
+      background: #2c2c2c; color: #eaeaea; border: 1px solid #555;
+    }
+    .panel .muted { color: #999; font-size: 12px; line-height: 1.4; }
+    .panel a { color: #6ab8ff; }
+    .panel a:hover { color: #9bcfff; }
     .culture-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
-    .culture-row .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #555; }
+    .culture-row .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #ccc; }
     .culture-bulk { display: flex; gap: 4px; margin: 4px 0 6px; }
-    .culture-bulk button { flex: 1; padding: 3px 6px; font-size: 12px; cursor: pointer; border: 1px solid #888; background: #f4f4f4; border-radius: 3px; }
-    .culture-bulk button:hover { background: #e8e8e8; }
-    .ai-toggle { background: #fff8e1; border-left: 3px solid #ffbe0b; padding: 6px 8px; margin-top: 6px; border-radius: 3px; }
-    .ai-toggle .muted { color: #555; }
-    .ai-tag { background: #fff8e1; color: #6b4d00; padding: 1px 5px; border-radius: 2px; font-size: 9px; font-weight: 500; vertical-align: middle; margin-left: 4px; letter-spacing: 0.5px; }
+    .culture-bulk button { flex: 1; padding: 3px 6px; font-size: 12px; cursor: pointer;
+                           border: 1px solid #555; background: #2c2c2c; color: #eaeaea; border-radius: 3px; }
+    .culture-bulk button:hover { background: #3a3a3a; }
+    .ai-toggle { background: rgba(255,190,11,0.10); border-left: 3px solid #ffbe0b; padding: 6px 8px; margin-top: 6px; border-radius: 3px; }
+    .ai-toggle .muted { color: #c8b063; }
+    .ai-tag { background: rgba(255,190,11,0.15); color: #ffbe0b; padding: 1px 5px; border-radius: 2px; font-size: 9px; font-weight: 500; vertical-align: middle; margin-left: 4px; letter-spacing: 0.5px; }
     .colorbar { margin-top: 6px; }
-    .colorbar .colorbar-bar { height: 12px; border: 1px solid #999; border-radius: 2px; }
-    .colorbar .colorbar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #555; margin-top: 2px; }
+    .colorbar .colorbar-bar { height: 12px; border: 1px solid #555; border-radius: 2px; }
+    .colorbar .colorbar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #aaa; margin-top: 2px; }
     .layer-status { font-size: 11px; margin-top: 4px; padding: 3px 5px; border-radius: 3px; }
-    .layer-status.ok { color: #1c4a1c; background: #d4edda; }
-    .layer-status.missing { color: #6b4d00; background: #fff8e1; }
-    .layer-status.checking { color: #555; background: #f0f0f0; }
+    .layer-status.ok       { color: #b6e8b6; background: rgba(60,140,60,0.20); }
+    .layer-status.missing  { color: #ffbe0b; background: rgba(255,190,11,0.15); }
+    .layer-status.checking { color: #bbb;    background: rgba(255,255,255,0.06); }
     .koppen-legend { margin-top: 6px; font-size: 11px; max-height: 240px; overflow-y: auto;
-                     border: 1px solid #ddd; padding: 6px 8px; border-radius: 3px; }
-    .koppen-legend .koppen-group { margin: 4px 0 2px; font-size: 11px; color: #333; }
-    .koppen-legend .koppen-row { display: flex; align-items: center; gap: 5px; padding: 1px 0; }
-    .koppen-legend .sw { display: inline-block; width: 14px; height: 11px; border: 1px solid #888; flex-shrink: 0; }
+                     border: 1px solid #555; padding: 6px 8px; border-radius: 3px;
+                     background: rgba(255,255,255,0.03); }
+    .koppen-legend .koppen-group { margin: 4px 0 2px; font-size: 11px; color: #d0d0d0; }
+    .koppen-legend .koppen-row { display: flex; align-items: center; gap: 5px; padding: 1px 0; color: #d8d8d8; }
+    .koppen-legend .sw { display: inline-block; width: 14px; height: 11px; border: 1px solid #ccc; flex-shrink: 0; }
     #climatograph {
       position: absolute; bottom: 12px; right: 12px; z-index: 10;
       background: #1a1a1a;
       color: #eaeaea;
       border-radius: 6px;
-      padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+      padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.55);
       width: 420px; display: none;
     }
     #climatograph .charts-row { display: flex; gap: 8px; align-items: flex-start; }
     #climatograph .polar-wrap { flex-shrink: 0; position: relative; }
-    #climatograph .polar-wrap .polar-title { font-size: 10px; color: #666; text-align: center; margin-bottom: 2px; }
+    #climatograph .polar-wrap .polar-title { font-size: 10px; color: #888; text-align: center; margin-bottom: 2px; }
     #polar-tooltip {
       position: absolute; pointer-events: none;
       background: rgba(0,0,0,0.85); color: #eee; padding: 4px 8px;
@@ -62,21 +74,44 @@
     #polar-tooltip .tt-p { color: #648fff; font-weight: 600; }
     #climatograph,
     #climatograph * {
-      color-scheme: light !important;
+      color-scheme: dark;
     }
     #climatograph .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     #climatograph .head .close { cursor: pointer; color: #888; font-size: 18px; }
-    .popup-content { font-size: 13px; line-height: 1.4; max-width: 280px; }
-    .popup-content h3 { margin: 0 0 4px; font-size: 14px; }
-    .popup-content .meta { color: #666; font-size: 12px; margin-bottom: 2px; }
+    /* MapLibre popup — переопределяем под тёмную тему. */
+    .maplibregl-popup-content {
+      background: #1f1f1f !important;
+      color: #eaeaea !important;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.55) !important;
+    }
+    .maplibregl-popup-tip { border-top-color: #1f1f1f !important;
+                            border-bottom-color: #1f1f1f !important; }
+    .maplibregl-popup-close-button { color: #aaa !important; }
+    .popup-content { font-size: 13px; line-height: 1.4; max-width: 280px; color: #eaeaea; }
+    .popup-content h3 { margin: 0 0 4px; font-size: 14px; color: #f6f6f6; }
+    .popup-content .meta { color: #aaa; font-size: 12px; margin-bottom: 2px; }
     .popup-content .source { margin-top: 6px; font-size: 11px; color: #888; }
+    .popup-content a { color: #6ab8ff; }
     .popup-content .culture-tag { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
-    .popup-content .ai-warning { background: #fff8e1; border-left: 3px solid #ffbe0b; padding: 4px 6px; margin: 6px 0; font-size: 11px; color: #6b4d00; line-height: 1.3; }
+    .popup-content .ai-warning { background: rgba(255,190,11,0.10); border-left: 3px solid #ffbe0b; padding: 4px 6px; margin: 6px 0; font-size: 11px; color: #ffbe0b; line-height: 1.3; }
     .popup-content .ds-badge { display: inline-block; font-size: 10px; padding: 1px 4px; border-radius: 2px; vertical-align: middle; margin-left: 4px; font-weight: 600; letter-spacing: 0.3px; }
-    .popup-content .ds-real { background: #d4edda; color: #1c4a1c; }
-    .popup-content .ds-ai { background: #fff8e1; color: #6b4d00; }
-    .popup-content .ds-note { font-size: 10px; color: #6b4d00; font-style: italic; }
+    .popup-content .ds-real { background: rgba(60,140,60,0.20); color: #b6e8b6; }
+    .popup-content .ds-ai   { background: rgba(255,190,11,0.15); color: #ffbe0b; }
+    .popup-content .ds-note { font-size: 10px; color: #c8b063; font-style: italic; }
     .help { font-size: 11px; color: #888; margin-top: 8px; }
+    /* MapLibre control buttons — тёмная подложка под навигацию */
+    .maplibregl-ctrl-group {
+      background: #2a2a2a !important;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08) !important;
+    }
+    .maplibregl-ctrl-group button {
+      background-color: #2a2a2a !important;
+      filter: invert(0.9) hue-rotate(180deg);
+    }
+    .maplibregl-ctrl-attrib { background: rgba(0,0,0,0.55) !important; color: #aaa !important; }
+    .maplibregl-ctrl-attrib a { color: #9bcfff !important; }
+    .maplibregl-ctrl-scale { color: #ddd !important; border-color: #ddd !important;
+                              background: rgba(0,0,0,0.45) !important; }
   </style>
 </head>
 <body>
@@ -279,7 +314,7 @@
       <strong id="climatograph-title">Климатограф</strong>
       <span class="close" onclick="document.getElementById('climatograph').style.display='none'">×</span>
     </div>
-    <div id="climatograph-context" class="muted" style="font-size:11px;line-height:1.5;margin-bottom:6px;color:#bbb;"></div>
+    <div id="climatograph-context" class="muted" style="font-size:11.5px;line-height:1.7;margin-bottom:6px;color:#cfcfcf;"></div>
     <div class="charts-row">
       <canvas id="climatograph-canvas" width="400" height="220"></canvas>
     </div>

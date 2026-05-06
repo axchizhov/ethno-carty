@@ -1358,15 +1358,22 @@ function showClimatograph(data, lat, lng) {
   el.style.display = 'block';
   document.getElementById('climatograph-title').textContent =
     `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
-  // Сводная панель: рельеф, почва, био-индексы (берём из расширенного
-  // /climatograph endpoint).
+  // Сводная панель: регион, биом, рельеф, почва, био-индексы (берём из
+  // расширенного /climatograph endpoint).
   const fmt = (v, digits = 1, unit = '') => v == null ? '—' : `${(+v).toFixed(digits)}${unit}`;
   const fmtInt = (v, unit = '') => v == null ? '—' : `${Math.round(+v)}${unit}`;
   const ctxBox = document.getElementById('climatograph-context');
   if (ctxBox) {
+    const region = (data.region_id && regions.length)
+      ? (regions.find(r => r.region_id === data.region_id) || {}).name_ru
+      : null;
+    const biome = data.biome;
+    const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
     ctxBox.innerHTML = `
-      <div><strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
-      ${data.soil_name ? `<div>почва: ${data.soil_name}</div>` : ''}
+      ${region ? `<div>📍 ${region}</div>` : ''}
+      ${biome ? `<div>🌿 ${biomeRu}${biome.eco_name ? ` <span style="color:#888;">— ${biome.eco_name}</span>` : ''}</div>` : ''}
+      <div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
+      ${data.soil_name ? `<div>🧱 почва: ${data.soil_name}</div>` : ''}
       <div>
         bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}
         ${data.gdd_10 != null ? ` · GDD<sub>10</sub> ${fmtInt(data.gdd_10)}` : ''}

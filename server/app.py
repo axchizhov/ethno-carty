@@ -30,6 +30,7 @@ PMTILES_DIR = ROOT / "data" / "pmtiles"
 WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
 SOILS_DIR = ROOT / "data" / "processed" / "soils"
+BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
@@ -41,6 +42,7 @@ app.add_middleware(
 
 _TIF_CACHE: dict[Path, xr.DataArray] = {}
 _REGIONS: list[tuple[str, Any]] | None = None
+_BIOMES: list[tuple[dict, Any]] | None = None  # (props, shapely-geom)
 
 
 def _open_tif(path: Path) -> xr.DataArray:
@@ -82,6 +84,41 @@ def _region_at(lon: float, lat: float) -> str:
         if geom.contains(p):
             return rid
     return ""
+
+
+def _load_biomes() -> list[tuple[dict, Any]]:
+    """Загружает RESOLVE Ecoregions 2017 для PIP-теста.
+    Кэшируется в памяти; первый запрос ~0.3 сек на 831 полигон.
+    """
+    global _BIOMES
+    if _BIOMES is not None:
+        return _BIOMES
+    if not BIOMES_FILE.exists():
+        _BIOMES = []
+        return _BIOMES
+    data = json.loads(BIOMES_FILE.read_text())
+    _BIOMES = [
+        (f.get("properties", {}) or {}, shape(f["geometry"]))
+        for f in data.get("features", [])
+        if f.get("geometry")
+    ]
+    return _BIOMES
+
+
+def _biome_at(lon: float, lat: float) -> dict | None:
+    """Находит экорегион (полигон Olson 2001), в котором лежит точка.
+    Возвращает {biome_num, biome_name, eco_name, realm}.
+    """
+    p = Point(lon, lat)
+    for props, geom in _load_biomes():
+        if geom.contains(p):
+            return {
+                "biome_num":  props.get("BIOME_NUM"),
+                "biome_name": props.get("BIOME_NAME"),
+                "eco_name":   props.get("ECO_NAME"),
+                "realm":      props.get("REALM"),
+            }
+    return None
 
 
 def _resolve_era_dates(era: dict, region_id: str) -> dict:
@@ -210,6 +247,7 @@ def climatograph(
     aridity = _safe_sample(WORLDCLIM_DIR / "aridity.tif")
     bio_1 = _safe_sample(WORLDCLIM_DIR / "bio_1.tif")
     bio_12 = _safe_sample(WORLDCLIM_DIR / "bio_12.tif")
+    biome = _biome_at(lon, lat)
 
     return JSONResponse(
         {
@@ -231,6 +269,7 @@ def climatograph(
             "aridity": aridity,
             "bio_1": bio_1,
             "bio_12": bio_12,
+            "biome": biome,
         }
     )
 
