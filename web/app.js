@@ -948,10 +948,15 @@ map.on('dblclick', async (e) => {
   }
 });
 
+// Фиксированные глобальные шкалы для климатографа — для прямого сравнения точек.
+// Покрывают почти весь обитаемый диапазон Земли.
+const CLIM_T_MIN = -50;   // °C
+const CLIM_T_MAX = 35;
+const CLIM_P_MAX = 400;   // мм/мес
+
 function drawPolarClimatogram(canvas, t, p) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  // Принудительно белый фон canvas, чтобы не зависеть от тёмной системы.
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2;
@@ -961,15 +966,11 @@ function drawPolarClimatogram(canvas, t, p) {
   const COLOR_P = '#3a86ff';
   const months = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
 
-  // Шкалы
-  const tMin = Math.min(...t), tMax = Math.max(...t);
-  const pMax = Math.max(...p, 1);
-  // T → радиус: ноль на середине кольца (rInner..rOuter), отрицательные ближе к центру
-  // T-axis range — округлённый с шагом 10
-  const tHigh = Math.ceil(Math.max(Math.abs(tMin), Math.abs(tMax)) / 10) * 10;
-  const tLow = -tHigh;
-  const tToR = (v) => rInner + ((v - tLow) / (tHigh - tLow)) * (rOuter - rInner);
-  const pToR = (v) => rInner + (v / pMax) * (rOuter - rInner);
+  // Фиксированные шкалы (одинаковые для всех точек).
+  const tLow = CLIM_T_MIN, tHigh = CLIM_T_MAX, pMax = CLIM_P_MAX;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const tToR = (v) => rInner + ((clamp(v, tLow, tHigh) - tLow) / (tHigh - tLow)) * (rOuter - rInner);
+  const pToR = (v) => rInner + (clamp(v, 0, pMax) / pMax) * (rOuter - rInner);
 
   // Угол: январь = -90° (вверх), ПРОТИВ часовой стрелки
   const ang = (i) => (-Math.PI / 2) - (i * Math.PI / 6);
@@ -1064,14 +1065,16 @@ function drawPolarClimatogram(canvas, t, p) {
     ctx.fillText(months[i], x, y);
   }
 
-  // === Подпись осадков в углу
+  // === Подписи фиксированных шкал в углу
+  const tThis = `${Math.min(...t).toFixed(0)}…${Math.max(...t).toFixed(0)}°C`;
+  const pThis = `${Math.min(...p).toFixed(0)}…${Math.max(...p).toFixed(0)} мм`;
   ctx.font = '10px -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOR_P;
-  ctx.fillText(`P max ${pMax.toFixed(0)} мм`, 6, H - 6);
+  ctx.fillText(`шкала P 0…${pMax} мм • факт ${pThis}`, 6, H - 6);
   ctx.fillStyle = COLOR_T;
   ctx.textAlign = 'right';
-  ctx.fillText(`T ${tLow}…${tHigh}°C`, W - 6, H - 6);
+  ctx.fillText(`шкала T ${tLow}…${tHigh}°C • факт ${tThis}`, W - 6, H - 6);
 }
 
 function showClimatograph(data, lat, lng) {
@@ -1155,6 +1158,7 @@ function showClimatograph(data, lat, lng) {
       scales: {
         p: {
           type: 'linear', position: 'left',
+          min: 0, max: CLIM_P_MAX,
           title:  { display: true, text: 'осадки, мм',     color: COLOR_P, font: { weight: '600', size: 12 } },
           ticks:  { color: COLOR_P, font: { weight: '500' } },
           grid:   { color: 'rgba(58,134,255,0.15)' },
@@ -1162,6 +1166,7 @@ function showClimatograph(data, lat, lng) {
         },
         t: {
           type: 'linear', position: 'right',
+          min: CLIM_T_MIN, max: CLIM_T_MAX,
           title:  { display: true, text: 'температура, °C', color: COLOR_T, font: { weight: '600', size: 12 } },
           ticks:  { color: COLOR_T, font: { weight: '500' } },
           grid:   { drawOnChartArea: false },
