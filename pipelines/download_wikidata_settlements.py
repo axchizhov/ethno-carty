@@ -34,17 +34,36 @@ USER_AGENT = "ethno-carty/0.1 (research; +https://github.com/local)"
 WINDOW_BEFORE_YEARS = 500
 WINDOW_AFTER_YEARS = 200
 
-# Классы (instance of, transitively): человеческое поселение, городище,
-# археологический памятник, средневековый город и т.п.
+# Прямые классы (без transitive subclass walk — иначе WDQS падает по timeout).
+# Расширенный список самых частых instance-of для исторических поселений и
+# археологических памятников.
 SETTLEMENT_CLASSES = [
-    "wd:Q486972",   # human settlement
-    "wd:Q839954",   # archaeological site
-    "wd:Q57831",    # hillfort / городище
-    "wd:Q15661340", # ancient city
-    "wd:Q1497375",  # medieval city
+    "wd:Q486972",    # human settlement
+    "wd:Q839954",    # archaeological site
+    "wd:Q57831",     # hillfort / городище
+    "wd:Q15661340",  # ancient city
+    "wd:Q1497375",   # medieval city
+    "wd:Q1549591",   # big city
+    "wd:Q3957",      # town
+    "wd:Q15284",     # municipality
+    "wd:Q133442",    # fortress
+    "wd:Q132241",    # castle
+    "wd:Q1066984",   # settlement (generic)
+    "wd:Q23413",     # citadel
+    "wd:Q23397",     # village
+    "wd:Q5084",      # hamlet
+    "wd:Q570116",    # tourist attraction (часто помечают историч.)
+    "wd:Q11750",     # roman city
+    "wd:Q1549591",   # large city
+    "wd:Q15661340",  # ancient city (повтор для надёжности)
+    "wd:Q44539",     # temple
+    "wd:Q19953632",  # former settlement
+    "wd:Q1187811",   # excavation site
+    "wd:Q19610",     # tell (археологический холм)
 ]
 
-LON_STRIPES = 8  # bbox делим на 8 полос по долготе для обхода таймаута
+LON_STRIPES = 18  # bbox делим на 18 полос по 20° для глобального охвата
+LAT_STRIPES = 4   # 4 полосы по широте
 
 app = typer.Typer(add_completion=False, help=__doc__)
 
@@ -69,41 +88,41 @@ def _build_query(
     year_min: int,
     year_max: int,
 ) -> str:
+    """Упрощённый SPARQL без transitive subclass walk (wdt:P31 без P279*).
+    Расчёт идёт быстрее, охват меньше — компенсируется расширенным списком
+    классов в SETTLEMENT_CLASSES."""
     classes_values = " ".join(classes)
     return f"""
-    SELECT DISTINCT ?item ?itemLabel ?itemDescription ?coord ?inception ?dissolved
+    SELECT DISTINCT ?item ?itemLabel ?coord ?inception ?dissolved
                     ?country ?countryLabel ?population WHERE {{
       VALUES ?cls {{ {classes_values} }}
-      ?item wdt:P31/wdt:P279* ?cls ;
-            wdt:P625 ?coord .
-      OPTIONAL {{ ?item wdt:P571 ?inception . }}
-      OPTIONAL {{ ?item wdt:P576 ?dissolved . }}
-      OPTIONAL {{ ?item wdt:P17 ?country . }}
-      OPTIONAL {{ ?item wdt:P1082 ?population . }}
+      ?item wdt:P31 ?cls ;
+            wdt:P625 ?coord ;
+            wdt:P571 ?inception .
+      FILTER(?inception >= "{_format_year(year_min)}"^^xsd:dateTime
+          && ?inception <= "{_format_year(year_max)}"^^xsd:dateTime)
       SERVICE wikibase:box {{
         ?item wdt:P625 ?coord .
         bd:serviceParam wikibase:cornerSouthWest "Point({west} {south})"^^geo:wktLiteral .
         bd:serviceParam wikibase:cornerNorthEast "Point({east} {north})"^^geo:wktLiteral .
       }}
-      FILTER(
-        (BOUND(?inception) && ?inception >= "{_format_year(year_min)}"^^xsd:dateTime
-                          && ?inception <= "{_format_year(year_max)}"^^xsd:dateTime)
-        || (BOUND(?dissolved) && ?dissolved >= "{_format_year(year_min)}"^^xsd:dateTime
-                              && ?dissolved <= "{_format_year(year_max)}"^^xsd:dateTime)
-      )
+      OPTIONAL {{ ?item wdt:P576 ?dissolved . }}
+      OPTIONAL {{ ?item wdt:P17 ?country . }}
+      OPTIONAL {{ ?item wdt:P1082 ?population . }}
       SERVICE wikibase:label {{
         bd:serviceParam wikibase:language "ru,en".
       }}
     }}
-    LIMIT 10000
+    LIMIT 5000
     """
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=10, max=120))
+@retry(stop=stop_after_attempt(4), wait=wait_exponential(min=20, max=300))
 def _query(sparql_query: str) -> list[dict]:
     sparql = SPARQLWrapper(WDQS_ENDPOINT, agent=USER_AGENT)
     sparql.setReturnFormat(JSON)
     sparql.setQuery(sparql_query)
+    sparql.setTimeout(90)
     return sparql.query().convert()["results"]["bindings"]
 
 
@@ -137,46 +156,45 @@ def _harvest_era(era: dict, out_csv: Path) -> int:
 
     rows: list[dict] = []
     seen: set[str] = set()
+    # 2D-сетка: lon × lat. На каждый chunk своя SPARQL-query.
     for w, e in _stripes(BBOX.west, BBOX.east, LON_STRIPES):
-        typer.echo(f"  · полоса {w:.0f}…{e:.0f}°")
-        try:
-            results = _query(
-                _build_query(
-                    SETTLEMENT_CLASSES, w, BBOX.south, e, BBOX.north, year_min, year_max
+        for s, n in _stripes(BBOX.south, BBOX.north, LAT_STRIPES):
+            typer.echo(f"  · lon {w:.0f}..{e:.0f}°, lat {s:.0f}..{n:.0f}°")
+            try:
+                results = _query(
+                    _build_query(SETTLEMENT_CLASSES, w, s, e, n, year_min, year_max)
                 )
-            )
-        except Exception as ex:  # noqa: BLE001
-            typer.echo(f"    ✗ ошибка: {ex}")
-            continue
-        for r in results:
-            qid = _qid_from_uri(r["item"]["value"])
-            if qid in seen:
+            except Exception as ex:  # noqa: BLE001
+                typer.echo(f"    ✗ {type(ex).__name__}: {ex}")
                 continue
-            seen.add(qid)
-            coord = _parse_point(r["coord"]["value"])
-            if coord is None:
-                continue
-            lon, lat = coord
-            rows.append(
-                {
-                    "qid": qid,
-                    "name": r.get("itemLabel", {}).get("value", ""),
-                    "description": r.get("itemDescription", {}).get("value", ""),
-                    "lat": lat,
-                    "lon": lon,
-                    "inception": r.get("inception", {}).get("value", ""),
-                    "dissolved": r.get("dissolved", {}).get("value", ""),
-                    "country": r.get("countryLabel", {}).get("value", ""),
-                    "population": r.get("population", {}).get("value", ""),
-                }
-            )
-        time.sleep(1.0)  # вежливость к WDQS
+            for r in results:
+                qid = _qid_from_uri(r["item"]["value"])
+                if qid in seen:
+                    continue
+                seen.add(qid)
+                coord = _parse_point(r["coord"]["value"])
+                if coord is None:
+                    continue
+                lon, lat = coord
+                rows.append(
+                    {
+                        "qid": qid,
+                        "name": r.get("itemLabel", {}).get("value", ""),
+                        "lat": lat,
+                        "lon": lon,
+                        "inception": r.get("inception", {}).get("value", ""),
+                        "dissolved": r.get("dissolved", {}).get("value", ""),
+                        "country": r.get("countryLabel", {}).get("value", ""),
+                        "population": r.get("population", {}).get("value", ""),
+                    }
+                )
+            time.sleep(1.5)  # вежливость к WDQS
 
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     with out_csv.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(
             f,
-            fieldnames=["qid", "name", "description", "lat", "lon",
+            fieldnames=["qid", "name", "lat", "lon",
                         "inception", "dissolved", "country", "population"],
         )
         writer.writeheader()
