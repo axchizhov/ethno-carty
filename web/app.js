@@ -201,7 +201,7 @@ map.keyboard.disable();
 
 // 3. Состояние UI
 let currentEra = 'kievan_rus';   // в russia-хронологии
-let currentLayer = 'tavg_01';
+let currentLayer = 'none';
 let currentChronology = 'russia';
 let chronologies = [];
 let eras = [];
@@ -215,6 +215,7 @@ let geographyVisible = true;
 let geographyClickable = false;
 let bordersVisible = false;
 let osmHistoricVisible = false;
+let biomesVisible = false;
 
 const GEOGRAPHY_CLICK_LAYERS = [
   'geography-rivers',
@@ -279,6 +280,7 @@ const showGeography = document.getElementById('show-geography');
 const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
+const showBiomes = document.getElementById('show-biomes');
 
 // 4. Загрузка хронологий и эпох с бэкенда
 async function loadChronologies() {
@@ -699,6 +701,56 @@ showOsmHistoric.addEventListener('change', () => {
     map.setLayoutProperty('osm-historic', 'visibility', osmHistoricVisible ? 'visible' : 'none');
   }
 });
+
+showBiomes.addEventListener('change', () => {
+  biomesVisible = showBiomes.checked;
+  if (map.getLayer('biomes-fill')) {
+    map.setLayoutProperty('biomes-fill', 'visibility', biomesVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('biomes-legend');
+  if (legend) legend.style.display = biomesVisible ? 'block' : 'none';
+});
+
+// Описания 14 классов биомов Olson 2001 (через RESOLVE Ecoregions 2017).
+const BIOME_LABELS = {
+  1:  'Тропические/субтропические влажные широколистные леса',
+  2:  'Тропические/субтропические сухие широколистные леса',
+  3:  'Тропические/субтропические хвойные леса',
+  4:  'Умеренные широколиственные и смешанные леса',
+  5:  'Умеренные хвойные леса',
+  6:  'Бореальные леса / тайга',
+  7:  'Тропические/субтропические луга, саванны и кустарники',
+  8:  'Умеренные луга, саванны и кустарники (степь)',
+  9:  'Затопляемые луга и саванны',
+  10: 'Горные луга и кустарники',
+  11: 'Тундра',
+  12: 'Средиземноморские леса, редколесья и кустарники',
+  13: 'Пустыни и ксерофитные кустарники',
+  14: 'Мангры',
+  98: 'Озёра (тип внутренних вод)',
+  99: 'Скалы и лёд',
+};
+
+map.on('click', 'biomes-fill', (e) => {
+  if (!biomesVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const biomeNum = parseInt(p.BIOME_NUM, 10);
+  const biomeRu = BIOME_LABELS[biomeNum] || p.BIOME_NAME || '?';
+  const html = `
+    <div class="popup-content">
+      <h3>${p.ECO_NAME || '(без названия)'} <span class="ds-badge ds-real" title="Академический источник">📖</span></h3>
+      <div class="meta"><strong>Биом ${biomeNum}</strong>: ${biomeRu}</div>
+      ${p.REALM ? `<div class="meta">Биогеогр. царство: ${p.REALM}</div>` : ''}
+      ${p.NNH_NAME ? `<div class="meta">Сохранность: ${p.NNH_NAME}</div>` : ''}
+      <div class="source">Источник: RESOLVE Ecoregions 2017 (Dinerstein et al.) на основе Olson 2001. CC-BY 4.0.</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'biomes-fill', () => {
+  if (biomesVisible) map.getCanvas().style.cursor = 'help';
+});
+map.on('mouseleave', 'biomes-fill', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'osm-historic', (e) => {
   const f = e.features[0];
@@ -1383,10 +1435,10 @@ map.on('load', async () => {
   buildCultureList();
   addHeatmapLayers();
   applyFilters();
-  // Сразу выбираем Кеппена как наиболее информативный климат-слой
-  layerSelect.value = 'koppen';
-  currentLayer = 'koppen';
-  document.getElementById('koppen-legend').style.display = 'block';
+  // По умолчанию климат-слой выключен — чистая подложка для разведки.
+  layerSelect.value = 'none';
+  currentLayer = 'none';
+  document.getElementById('koppen-legend').style.display = 'none';
   updateLayerDesc();
   applyClimateLayer();
 });

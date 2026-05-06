@@ -45,6 +45,37 @@
       "paint": { "raster-opacity": 0.35 }
     },
     {
+      "id": "biomes-fill",
+      "type": "fill",
+      "source": "vectors",
+      "source-layer": "biomes",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "fill-color": [
+          "match", ["to-number", ["get", "BIOME_NUM"]],
+          1,  "#0c8c1e",
+          2,  "#7eb800",
+          3,  "#1a7f50",
+          4,  "#7fc97f",
+          5,  "#3aa260",
+          6,  "#3a8c5e",
+          7,  "#f4cb6f",
+          8,  "#f0b264",
+          9,  "#7ec0d6",
+          10, "#cfa46b",
+          11, "#b1c8d3",
+          12, "#d57e6c",
+          13, "#e8c989",
+          14, "#1d8a85",
+          98, "#cfe5f0",
+          99, "#e0e0e0",
+          "#bbbbbb"
+        ],
+        "fill-opacity": 0.55,
+        "fill-outline-color": "#7e6332"
+      }
+    },
+    {
       "id": "geography-marine",
       "type": "fill",
       "source": "vectors",

@@ -26,6 +26,7 @@
   - Горы, плато, низменности, пустыни, тундра, полуострова — полигоны с категорией NE.
   - Подписи стран и пунктирно-красные границы.
 - **Природно-исторические макрозоны** — 9 полигонов (тундра, тайга, лес, лесостепь, степь, Кавказ, Средняя Азия, Внутренняя Азия, Дальний Восток).
+- **Биомы** — RESOLVE Ecoregions 2017 (на основе Olson et al. 2001), 831 экорегион в 14 классах биомов (тропики/тайга/тундра/степь/средиземноморский и т. д.). Опциональный контекстный слой с попапом (имя экорегиона, биом, биогеогр. царство, статус сохранности).
 - **OSM Historic** — 11k+ объектов `archaeological_site` и `fort` (опционально, без датировки).
 - **AI-сгенерированные слои** (с явным предупреждением в попапе):
   - Полигоны культурных ареалов для эпохи Б (15 культур: Древняя Русь, Хазария, Волжская Булгария, Византия и др.).
@@ -170,6 +171,7 @@ uv run python scripts/run.py            # → http://localhost:8000/
 | [WorldClim 2.1](https://www.worldclim.org/data/worldclim21.html) | T, Pr, bio (1970–2000) | свободно для нон-комм |
 | [CHELSA-TraCE21k](https://chelsa-climate.org/chelsa-trace21k/) | палеоклимат, 21k BP → 1990 (план) | CC0 |
 | [Natural Earth 10m](https://www.naturalearthdata.com/) | реки, озёра, города, моря, физические зоны, границы | public domain |
+| [RESOLVE Ecoregions 2017](https://ecoregions.appspot.com/) | глобальные биомы (Olson 2001 lineage), 831 экорегион | CC-BY 4.0 |
 | [Wikidata SPARQL](https://query.wikidata.org/) | поселения и города | CC0 |
 | [OpenStreetMap (Overpass)](https://overpass-api.de/) | archaeological_site, fort | ODbL |
 | [ESRI World Hillshade / Physical](https://services.arcgisonline.com/) | подложка рельефа | свободно для нон-комм |

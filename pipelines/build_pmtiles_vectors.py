@@ -28,6 +28,7 @@ NOMADIC_DIR = ROOT / "catalog" / "nomadic"
 MARITIME_DIR = ROOT / "catalog" / "maritime"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
+BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 OSM_HISTORIC_FILE = ROOT / "catalog" / "raw" / "osm_historic.geojson"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 OSM_RELEVANT_TAGS = {"archaeological_site", "fort"}
@@ -172,7 +173,8 @@ def _era_id_from_filename(stem: str) -> str:
 
 def _run_tippecanoe(
     settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path, maritime_gj: Path,
-    regions_gj: Path, geography_gj: Path, osm_gj: Path, out_pmtiles: Path
+    regions_gj: Path, geography_gj: Path, osm_gj: Path, biomes_gj: Path,
+    out_pmtiles: Path
 ) -> None:
     if shutil.which("tippecanoe") is None:
         raise RuntimeError("tippecanoe не найден. Установи: brew install tippecanoe")
@@ -193,6 +195,7 @@ def _run_tippecanoe(
         "-L", json.dumps({"file": str(regions_gj), "layer": "regions"}),
         "-L", json.dumps({"file": str(geography_gj), "layer": "geography"}),
         "-L", json.dumps({"file": str(osm_gj), "layer": "osm_historic"}),
+        "-L", json.dumps({"file": str(biomes_gj), "layer": "biomes"}),
     ]
     subprocess.run(cmd, check=True)
 
@@ -211,6 +214,7 @@ def main() -> None:
         r_gj = tmp_path / "regions.geojson"
         g_gj = tmp_path / "geography.geojson"
         o_gj = tmp_path / "osm_historic.geojson"
+        b_gj = tmp_path / "biomes.geojson"
         n_s = _settlements_to_geojson(s_gj, regions)
         n_c = _cultures_to_geojson(c_gj)
         n_n = _nomadic_to_geojson(n_gj)
@@ -226,14 +230,21 @@ def main() -> None:
             g_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
             n_g = 0
         n_o = _osm_historic_filtered(o_gj)
+        if BIOMES_FILE.exists():
+            shutil.copy(BIOMES_FILE, b_gj)
+            n_b = len(json.loads(BIOMES_FILE.read_text()).get("features", []))
+        else:
+            b_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_b = 0
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")
         typer.echo(f"  • nomadic:      {n_n} объектов")
         typer.echo(f"  • maritime:     {n_m} морских путей")
         typer.echo(f"  • geography:    {n_g} объектов (Natural Earth)")
         typer.echo(f"  • osm_historic: {n_o} объектов (archaeological_site + fort)")
+        typer.echo(f"  • biomes:       {n_b} экорегионов (RESOLVE/WWF)")
         out = PMTILES_DIR / "vectors.pmtiles"
-        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, out)
+        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, out)
         typer.echo(f"  ✓ {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.2f} МБ)")
 
 

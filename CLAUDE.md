@@ -31,6 +31,7 @@ uv run python -m pipelines.download_worldclim
 uv run python -m pipelines.download_natural_earth
 uv run python -m pipelines.download_wikidata_settlements --all
 uv run python -m pipelines.download_osm_historic
+uv run python -m pipelines.download_biomes_wwf
 uv run python -m pipelines.build_pmtiles_raster
 uv run python -m pipelines.build_koppen
 uv run python -m pipelines.build_pmtiles_vectors
@@ -56,7 +57,7 @@ uv run pytest
 
 Поток данных: **внешние источники → pipelines → `data/processed` → tippecanoe/rasterio → `data/pmtiles` → MapLibre (browser) ↔ FastAPI**.
 
-Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (7 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`):
+Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (8 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`, `biomes`):
 
 1. **Курированные данные** (`catalog/`) — поселения, ареалы культур, кочевые маршруты. Создаются вручную или Claude по академическим источникам. AI-эскизы помечены `derivation: ai_sketch` + `ai_warning`.
 2. **Открытые данные** — Natural Earth (реки, озёра, города, моря, физические зоны, страны), OSM Overpass (`historic=archaeological_site|fort`), Wikidata SPARQL.
