@@ -17,8 +17,8 @@
 
 Использование:
     uv run python -m pipelines.download_chelsa_trace21k
-    uv run python -m pipelines.download_chelsa_trace21k --era era_b   # одна эпоха
-    uv run python -m pipelines.download_chelsa_trace21k --bio-only    # только bio (52 файла)
+    uv run python -m pipelines.download_chelsa_trace21k --year-ce 1000  # один стоп
+    uv run python -m pipelines.download_chelsa_trace21k --bio-only      # только bio (60 файлов)
 """
 from __future__ import annotations
 
@@ -28,15 +28,14 @@ import httpx
 import rasterio
 import rasterio.windows
 import typer
-import yaml
 from rasterio.windows import Window
 
 from pipelines.bbox import BBOX
+from pipelines.time_axis import TIME_AXIS, folder_label, is_present_day
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw" / "chelsa_trace"
 PROCESSED_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
-CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 
 BUCKET = "https://os.zhdk.cloud.switch.ch/chelsav1/chelsa_trace"
 
@@ -51,16 +50,8 @@ MONTHS = list(range(1, 13))
 app = typer.Typer(add_completion=False, help=__doc__)
 
 
-def _bp_to_slice(bp: int | None) -> int | None:
-    """climate_slice_bp (BP year, present=1950) → CHELSA timestep (BP/100, sign?).
-    CHELSA TraCE21k slices: -200 (LGM, 20000 BP) … 19 (~1990 CE).
-    Округляем до ближайшего шага 100 лет.
-    """
-    if bp is None:
-        return None
-    slice_ = -round(bp / 100.0)
-    # CHELSA-TraCE21k диапазон -200 .. 19. Зажимаем.
-    return max(-200, min(19, slice_))
+def _process_era(*args, **kwargs):  # backward-compat shim, не используется
+    raise NotImplementedError("используй _process_year_ce")
 
 
 DOWNSAMPLE = 10  # 30 arc-sec × 10 → 5 arc-min, ~10 км на пиксель.
@@ -150,12 +141,15 @@ def _stream_one(key: str, dst: Path, raw_dir: Path) -> bool:
     return ok
 
 
-def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
-    """Качает все нужные файлы для одной эпохи (download → crop → delete raw)."""
-    out_dir = PROCESSED_DIR / era_id
+def _process_year_ce(year_ce: int, slice_: int, bio_only: bool) -> int:
+    """Качает все нужные файлы для одного стопа TIME_AXIS (download → crop → delete raw).
+    Структура: data/processed/chelsa_trace21k/<year_ce>/<var>.tif.
+    """
+    label = folder_label(year_ce)
+    out_dir = PROCESSED_DIR / label
     out_dir.mkdir(parents=True, exist_ok=True)
-    raw_dir = RAW_DIR / era_id
-    typer.echo(f"==> {era_id}  (timestep {slice_})")
+    raw_dir = RAW_DIR / label
+    typer.echo(f"==> {label} CE  (timestep {slice_})")
 
     n_ok = 0
     # bio variables — 4 файла
@@ -171,7 +165,7 @@ def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
             raw_dir.rmdir()
         except OSError:
             pass
-        typer.echo(f"  • {era_id}: {n_ok}/{len(BIO_VARS)} bio")
+        typer.echo(f"  • {label}: {n_ok}/{len(BIO_VARS)} bio")
         return n_ok
 
     # pr — 12 месяцев (доступно напрямую)
@@ -182,7 +176,6 @@ def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
             n_ok += 1
 
     # tas (mean) = (tasmax + tasmin) / 2: качаем оба, считаем локально, удаляем raw
-    import numpy as np
     for m in MONTHS:
         dst_tas = out_dir / f"tas_{m:02d}.tif"
         if dst_tas.exists():
@@ -256,34 +249,30 @@ def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
         raw_dir.rmdir()
     except OSError:
         pass
-    typer.echo(f"  • {era_id}: {n_ok} файлов")
+    typer.echo(f"  • {label}: {n_ok} файлов")
     return n_ok
 
 
 @app.command()
 def main(
-    era: str = typer.Option("", help="Один era_id из universal-хронологии (default: все)"),
+    year_ce: list[int] = typer.Option([], "--year-ce", help="Один или несколько year_ce из TIME_AXIS (default: все)"),
     bio_only: bool = typer.Option(False, help="Только bio01/bio04/bio12/bio15 (быстрее)"),
 ) -> None:
-    if not CHRONOLOGIES_YAML.exists():
-        raise typer.BadParameter("catalog/chronologies.yaml не найден")
-    chronologies = yaml.safe_load(CHRONOLOGIES_YAML.read_text())
-    universal = next((c for c in chronologies if c.get("id") == "universal"), None)
-    if not universal:
-        raise typer.BadParameter("В chronologies.yaml нет universal хронологии")
-    eras = universal.get("eras", [])
-    if era:
-        eras = [e for e in eras if e.get("id") == era]
-        if not eras:
-            raise typer.BadParameter(f"Эпоха {era} не найдена")
-
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    for e in eras:
-        slice_ = _bp_to_slice(e.get("climate_slice_bp"))
-        if slice_ is None:
-            typer.echo(f"  ⚠ {e['id']}: нет climate_slice_bp, пропуск")
+    stops = TIME_AXIS
+    if year_ce:
+        # Берём только указанные стопы.
+        wanted = set(year_ce)
+        stops = [(y, t) for (y, t) in TIME_AXIS if y in wanted]
+        missing = wanted - {y for (y, _) in stops}
+        if missing:
+            typer.echo(f"  ⚠ year_ce не в TIME_AXIS: {missing}")
+
+    for y, t in stops:
+        if is_present_day(y) or t is None:
+            typer.echo(f"  • {y} CE — современный (WorldClim fallback), пропуск CHELSA")
             continue
-        _process_era(e["id"], slice_, bio_only)
+        _process_year_ce(y, t, bio_only)
 
 
 if __name__ == "__main__":
