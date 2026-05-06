@@ -149,6 +149,7 @@ const LAYER_PALETTES = {
 
 // Краткие пояснения для каждого климат-слоя (показываются под селектором).
 const LAYER_DESCRIPTIONS = {
+  none:     'Климатический слой отключён — видна только подложка (рельеф, реки, города и т. д.).',
   koppen:   'Классификация Кеппена-Гейгера, 31 класс. Объединяет температурный режим и осадки в типологию пригодности для растительности и хозяйства.',
   tavg_01:  'Средняя T января (°C). Зимний минимум для северного полушария — критическая нагрузка на людей и скот.',
   tavg_07:  'Средняя T июля (°C). Летняя кульминация в северном полушарии.',
@@ -494,6 +495,11 @@ async function applyClimateLayer() {
   const status = document.getElementById('layer-status');
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
+  if (currentLayer === 'none') {
+    status.textContent = 'климатический слой отключён';
+    status.className = 'layer-status';
+    return;
+  }
   status.textContent = 'проверяю слой…';
   status.className = 'layer-status checking';
   try {
@@ -605,6 +611,10 @@ function updateLayerDesc() {
 function updateColorbar() {
   const el = document.getElementById('layer-colorbar');
   if (!el) return;
+  if (currentLayer === 'none') {
+    el.style.display = 'none';
+    return;
+  }
   const p = LAYER_PALETTES[currentLayer];
   if (!p) {
     el.style.display = 'none';
