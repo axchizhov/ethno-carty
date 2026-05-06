@@ -225,6 +225,7 @@ let bordersVisible = false;
 let osmHistoricVisible = false;
 let biomesVisible = false;
 let mineralsVisible = false;
+let ethnicGroupsVisible = false;
 let hydeVisible = false;
 let hydeVar = 'popd';
 
@@ -348,6 +349,7 @@ const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
 const showBiomes = document.getElementById('show-biomes');
 const showMinerals = document.getElementById('show-minerals');
+const showEthnicGroups = document.getElementById('show-ethnic-groups');
 const showHyde = document.getElementById('show-hyde');
 const hydeVarSelect = document.getElementById('hyde-var');
 
@@ -817,6 +819,35 @@ showHyde.addEventListener('change', () => {
   document.getElementById('hyde-controls').style.display = hydeVisible ? 'block' : 'none';
   applyHydeLayer();
 });
+
+showEthnicGroups.addEventListener('change', () => {
+  ethnicGroupsVisible = showEthnicGroups.checked;
+  if (map.getLayer('ethnic-groups-fill')) {
+    map.setLayoutProperty('ethnic-groups-fill', 'visibility', ethnicGroupsVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('ethnic-legend');
+  if (legend) legend.style.display = ethnicGroupsVisible ? 'block' : 'none';
+});
+
+map.on('click', 'ethnic-groups-fill', (e) => {
+  if (!ethnicGroupsVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.group || '(без названия)'} <span class="ds-badge ds-real" title="Cederman et al., GeoEPR-2021">📖</span></h3>
+      <div class="meta"><strong>${p.country || ''}</strong></div>
+      ${p.status ? `<div class="meta">Статус EPR: <strong>${p.status}</strong></div>` : ''}
+      ${(p.from && p.to) ? `<div class="meta">Период: ${p.from} – ${p.to}</div>` : ''}
+      ${p.type ? `<div class="meta">Тип ареала: ${p.type}</div>` : ''}
+      <div class="source">Cederman et al., GeoEPR-2021 (ETH Zürich), CC-BY-NC.</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'ethnic-groups-fill', () => {
+  if (ethnicGroupsVisible) map.getCanvas().style.cursor = 'help';
+});
+map.on('mouseleave', 'ethnic-groups-fill', () => map.getCanvas().style.cursor = '');
 
 hydeVarSelect.addEventListener('change', () => {
   hydeVar = hydeVarSelect.value;

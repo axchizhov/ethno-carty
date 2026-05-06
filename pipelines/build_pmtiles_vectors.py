@@ -30,6 +30,7 @@ REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 MINERALS_FILE = ROOT / "data" / "processed" / "minerals.geojson"
+GEOEPR_FILE = ROOT / "data" / "processed" / "geoepr.geojson"
 OSM_HISTORIC_FILE = ROOT / "catalog" / "raw" / "osm_historic.geojson"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 OSM_RELEVANT_TAGS = {"archaeological_site", "fort"}
@@ -175,7 +176,7 @@ def _era_id_from_filename(stem: str) -> str:
 def _run_tippecanoe(
     settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path, maritime_gj: Path,
     regions_gj: Path, geography_gj: Path, osm_gj: Path, biomes_gj: Path,
-    minerals_gj: Path, out_pmtiles: Path
+    minerals_gj: Path, geoepr_gj: Path, out_pmtiles: Path
 ) -> None:
     if shutil.which("tippecanoe") is None:
         raise RuntimeError("tippecanoe не найден. Установи: brew install tippecanoe")
@@ -198,6 +199,7 @@ def _run_tippecanoe(
         "-L", json.dumps({"file": str(osm_gj), "layer": "osm_historic"}),
         "-L", json.dumps({"file": str(biomes_gj), "layer": "biomes"}),
         "-L", json.dumps({"file": str(minerals_gj), "layer": "minerals"}),
+        "-L", json.dumps({"file": str(geoepr_gj), "layer": "ethnic_groups"}),
     ]
     subprocess.run(cmd, check=True)
 
@@ -245,6 +247,13 @@ def main() -> None:
         else:
             mn_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
             n_mn = 0
+        ep_gj = tmp_path / "geoepr.geojson"
+        if GEOEPR_FILE.exists():
+            shutil.copy(GEOEPR_FILE, ep_gj)
+            n_ep = len(json.loads(GEOEPR_FILE.read_text()).get("features", []))
+        else:
+            ep_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_ep = 0
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")
         typer.echo(f"  • nomadic:      {n_n} объектов")
@@ -253,8 +262,9 @@ def main() -> None:
         typer.echo(f"  • osm_historic: {n_o} объектов (archaeological_site + fort)")
         typer.echo(f"  • biomes:       {n_b} экорегионов (RESOLVE/WWF)")
         typer.echo(f"  • minerals:     {n_mn} месторождений (USGS MRDS)")
+        typer.echo(f"  • ethnic_groups:{n_ep} групп GeoEPR-2021 (CC-BY-NC)")
         out = PMTILES_DIR / "vectors.pmtiles"
-        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, mn_gj, out)
+        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, mn_gj, ep_gj, out)
         typer.echo(f"  ✓ {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.2f} МБ)")
 
 

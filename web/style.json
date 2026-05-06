@@ -701,6 +701,30 @@
       }
     },
     {
+      "id": "ethnic-groups-fill",
+      "type": "fill",
+      "source": "vectors",
+      "source-layer": "ethnic_groups",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "fill-color": [
+          "match", ["get", "status"],
+          "monopoly",         "#7d3c98",
+          "dominant",         "#a569bd",
+          "senior partner",   "#5dade2",
+          "junior partner",   "#85c1e9",
+          "powerless",        "#aab7b8",
+          "discriminated",    "#e74c3c",
+          "self-exclusion",   "#7b7d7d",
+          "state collapse",   "#566573",
+          "irrelevant",       "#cccccc",
+          "#999999"
+        ],
+        "fill-opacity": 0.45,
+        "fill-outline-color": "#222"
+      }
+    },
+    {
       "id": "minerals",
       "type": "circle",
       "source": "vectors",
