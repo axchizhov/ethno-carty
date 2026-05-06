@@ -20,8 +20,13 @@
       overflow-y: auto;
       font-size: 13px;
     }
-    .panel h1 { font-size: 16px; margin: 0 0 6px; color: #f6f6f6; }
+    .panel h1 { font-size: 16px; margin: 0 0 8px; color: #f6f6f6; }
+    .panel h2.block-h { font-size: 12px; margin: 18px 0 2px; color: #f6c14b; text-transform: uppercase; letter-spacing: 0.6px;
+                         border-top: 1px solid #3a3a3a; padding-top: 12px; }
+    .panel h2.block-h:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
     .panel h2 { font-size: 13px; margin: 12px 0 4px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
+    .panel h3 { font-size: 12px; margin: 10px 0 4px; color: #c8c8c8; text-transform: none; font-weight: 600; }
+    .panel .block-intro { font-size: 11px; color: #888; margin: 0 0 6px; line-height: 1.4; font-style: italic; }
     .panel label { display: block; margin: 4px 0; color: #d8d8d8; }
     .panel select, .panel input[type="checkbox"] { color-scheme: dark; }
     .panel select {
@@ -119,18 +124,12 @@
 
   <div class="panel">
     <h1>ethno-carty</h1>
-    <div class="muted" id="era-desc">загружаю эпохи…</div>
 
-    <h2>Хронология</h2>
-    <select id="chronology-select"></select>
-    <div id="chronology-desc" class="muted" style="margin-top:2px;font-size:11px;"></div>
+    <!-- ────────── БЛОК 1: Современная физическая основа ────────── -->
+    <h2 class="block-h">▼ Современная физическая основа</h2>
+    <div class="muted block-intro">WorldClim, Natural Earth, RESOLVE, USGS, ISRIC, GMTED, HYDE — опорная физика, не зависит от исторического времени.</div>
 
-    <h2>Эпоха</h2>
-    <select id="era-select"></select>
-    <div id="era-dates" class="muted" style="margin-top:2px;"></div>
-    <div class="muted" style="margin-top:3px;font-size:11px;">← → переключают эпохи</div>
-
-    <h2>Климат</h2>
+    <h3>Климат</h3>
     <select id="layer-select">
       <option value="none">— без климатического слоя —</option>
       <optgroup label="Климатические зоны">
@@ -213,14 +212,7 @@
       <div class="koppen-row"><span class="sw" style="background:#686868"></span>EF ледяная пустыня</div>
     </div>
 
-    <h2>Культуры эпохи (heatmap)</h2>
-    <div class="culture-bulk">
-      <button type="button" id="cultures-all">Все</button>
-      <button type="button" id="cultures-none">Никто</button>
-    </div>
-    <div id="culture-list"></div>
-
-    <h2>Контекстные слои</h2>
+    <h3>Контекстные слои</h3>
     <label>
       <input type="checkbox" id="show-geography" checked>
       Современная география (реки, озёра, города, горы, моря)
@@ -286,7 +278,32 @@
       <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
     </div>
 
-    <h2>ИИ-эскизы <span class="ai-tag">⚠ AI</span></h2>
+    <!-- ────────── БЛОК 2: Историческая физика ────────── -->
+    <h2 class="block-h">▼ Историческая физика</h2>
+    <div class="muted block-intro">Палеоклимат и палеобиомы. Независимая ось времени 21 kyr BP → 1990 CE. <em>В разработке (Фаза 2)</em>.</div>
+
+    <!-- ────────── БЛОК 3: Культурный оверлей ────────── -->
+    <h2 class="block-h">▼ Культурный оверлей <span class="muted" style="font-weight:normal;font-size:11px;">эпоха-зависимый</span></h2>
+    <div class="muted block-intro">Поселения, культуры, кочевые маршруты, морские пути. Привязаны к выбранной эпохе.</div>
+
+    <h3>Хронология</h3>
+    <select id="chronology-select"></select>
+    <div id="chronology-desc" class="muted" style="margin-top:2px;font-size:11px;"></div>
+
+    <h3>Эпоха</h3>
+    <select id="era-select"></select>
+    <div id="era-dates" class="muted" style="margin-top:2px;"></div>
+    <div class="muted" id="era-desc" style="margin-top:3px;font-size:11px;line-height:1.4;"></div>
+    <div class="muted" style="margin-top:3px;font-size:11px;">← → переключают эпохи</div>
+
+    <h3>Культуры эпохи (heatmap)</h3>
+    <div class="culture-bulk">
+      <button type="button" id="cultures-all">Все</button>
+      <button type="button" id="cultures-none">Никто</button>
+    </div>
+    <div id="culture-list"></div>
+
+    <h3>ИИ-эскизы <span class="ai-tag">⚠ AI</span></h3>
     <div class="muted" style="font-size:11px;margin-bottom:4px;">
       Контуры нарисованы Claude по памяти, без сверки с атласами.
       Эскиз для разведки, не научный источник.

@@ -63,11 +63,15 @@ uv run pytest
 
 Поток данных: **внешние источники → pipelines → `data/processed` → tippecanoe/rasterio → `data/pmtiles` → MapLibre (browser) ↔ FastAPI**.
 
-Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (8 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`, `biomes`):
+**3-слойная модель данных** (с v2, ветка `decoupled-layers`) — UI-панель и логика разделяют:
 
-1. **Курированные данные** (`catalog/`) — поселения, ареалы культур, кочевые маршруты. Создаются вручную или Claude по академическим источникам. AI-эскизы помечены `derivation: ai_sketch` + `ai_warning`.
-2. **Открытые данные** — Natural Earth (реки, озёра, города, моря, физические зоны, страны), OSM Overpass (`historic=archaeological_site|fort`), Wikidata SPARQL.
-3. **Климат** — отдельные растровые PMTiles на переменную (`tavg_01.pmtiles`, ..., `koppen.pmtiles`); рендерятся как раster overlay.
+1. **Современная физическая основа** (НЕ зависит от исторического времени): WorldClim, Natural Earth, RESOLVE биомы, GMTED DEM, ISRIC SoilGrids, USGS MRDS минералы, HYDE 3.3 (исторические снапшоты населения, но всё равно «современный набор»). Видна постоянно как опорный слой.
+2. **Историческая физика** (новый слой v2 — палеоклимат + палеобиомы): CHELSA-TraCE21k 21 kyr BP → 1990 CE, 15 дискретных стопов; Beyer 2020 палеобиомы. Управляется собственным слайдером `year_ce`. Sync-toggle с эпохой для удобства.
+3. **Культурный оверлей** (зависит от эпохи): поселения, культуры (KDE-heatmap), AI-полигоны, кочевые маршруты, морские пути. Фильтруется по выбранной эпохе из `catalog/chronologies.yaml`.
+
+Источники объединены в один **`vectors.pmtiles`** (текущая версия — 9 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`, `biomes`, `minerals`). Климат и палеоклимат — отдельные растровые PMTiles на переменную/срез (`tavg_01.pmtiles`, …, `bio_1_paleo_-4000.pmtiles`).
+
+UI-панель **(после v2)** структурирована в три блока с h2-заголовками — Современная физическая основа / Историческая физика / Культурный оверлей.
 
 **Хронологии (`catalog/chronologies.yaml`)** — несколько культурных традиций (universal, russia, china, iran, central_asia), каждая со своим набором эпох. UI-селектор переключает хронологию → перестраивается список эпох → фильтруются точки по диапазону дат текущей эпохи. Поле `era_id_compat` обеспечивает обратную совместимость старых каталогов (`era_b`) с новыми эпохами (`kievan_rus`).
 
