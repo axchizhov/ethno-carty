@@ -34,24 +34,29 @@ app = typer.Typer(add_completion=False, help=__doc__)
 def _ungzip(src_gz: Path) -> Path:
     """Распаковывает .nc.gz в .nc рядом, возвращает путь к .nc."""
     dst = src_gz.with_suffix("")  # убирает .gz, остаётся .nc
-    if dst.exists() and dst.stat().st_size > 100_000_000:
+    if dst.exists() and dst.stat().st_size > 1_000_000:
         return dst
-    typer.echo(f"  • gunzip {src_gz.name} → {dst.name}")
+    typer.echo(f"  • gunzip {src_gz.name}")
     with gzip.open(src_gz, "rb") as fi, dst.open("wb") as fo:
         shutil.copyfileobj(fi, fo, length=1 << 22)
     return dst
 
 
-def _compute_stds(nc_path: Path, var: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Возвращает (lat, lon, std_per_month)."""
-    ds = xr.open_dataset(nc_path, decode_timedelta=True)
-    typer.echo(f"  • открыл {nc_path.name}: {dict(ds.sizes)}")
+def _compute_stds(var: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Читает все декадные .nc.gz файлы для переменной, конкатенирует
+    по time, возвращает (lat, lon, std_per_month).
+    """
+    gz_files = sorted(RAW_DIR.glob(f"cru_ts4.07.*.{var}.dat.nc.gz"))
+    if not gz_files:
+        raise typer.BadParameter(f"нет декадных файлов для {var} — запусти download_cru_ts")
+    nc_files = [_ungzip(g) for g in gz_files]
+    typer.echo(f"  • открываю {len(nc_files)} декадных файлов через open_mfdataset…")
+    ds = xr.open_mfdataset(nc_files, combine="by_coords", chunks={"time": 120})
     da = ds[var]
-    # ось time месячная; группируем по month
-    typer.echo(f"  • группировка по месяцам ({da.sizes['time']} временных шагов)…")
+    typer.echo(f"  • временной охват: {da.sizes['time']} шагов")
+    # std по группам месяца календаря (12 групп × 122 года).
     grouped = da.groupby("time.month")
-    std_da = grouped.std(dim="time", skipna=True, ddof=1)
-    # std_da.dims = (month, lat, lon), shape (12, 360, 720) для CRU 0.5°
+    std_da = grouped.std(dim="time", skipna=True, ddof=1).compute()
     std_arr = std_da.values  # (12, lat, lon)
     lat = ds["lat"].values if "lat" in ds else ds["latitude"].values
     lon = ds["lon"].values if "lon" in ds else ds["longitude"].values
@@ -96,14 +101,12 @@ def _save_geotiffs(var_label: str, lat: np.ndarray, lon: np.ndarray, stds: np.nd
 @app.command()
 def main() -> None:
     for var in VARS:
-        gz = RAW_DIR / f"cru_ts4.07.1901.2022.{var}.dat.nc.gz"
-        if not gz.exists():
-            typer.echo(f"  ⚠ {gz} не найден; запусти download_cru_ts")
-            continue
-        nc = _ungzip(gz)
-        lat, lon, stds = _compute_stds(nc, var)
-        _save_geotiffs(var, lat, lon, stds)
-        typer.echo(f"  ✓ {var}: 12 std-файлов в {OUT_DIR.relative_to(ROOT)}")
+        try:
+            lat, lon, stds = _compute_stds(var)
+            _save_geotiffs(var, lat, lon, stds)
+            typer.echo(f"  ✓ {var}: 12 std-файлов в {OUT_DIR.relative_to(ROOT)}")
+        except Exception as e:
+            typer.echo(f"  ⚠ {var}: {e}")
 
 
 if __name__ == "__main__":

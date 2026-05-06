@@ -22,18 +22,24 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw" / "cru_ts"
 
 BASE = "https://crudata.uea.ac.uk/cru/data/hrg/cru_ts_4.07/cruts.2304141047.v4.07"
-FILES = {
-    "tmp": f"{BASE}/tmp/cru_ts4.07.1901.2022.tmp.dat.nc.gz",  # ~171 МБ
-    "pre": f"{BASE}/pre/cru_ts4.07.1901.2022.pre.dat.nc.gz",  # ~236 МБ
-}
+# Декадные файлы (по ~14 МБ tmp / ~20 МБ pre × 12 декад) гораздо
+# стабильнее на UEA-сервере, чем единый 1901-2022 файл (~171/236 МБ),
+# который не дотягивается из-за разрывов соединения.
+DECADES = [
+    (1901, 1910), (1911, 1920), (1921, 1930), (1931, 1940),
+    (1941, 1950), (1951, 1960), (1961, 1970), (1971, 1980),
+    (1981, 1990), (1991, 2000), (2001, 2010), (2011, 2020),
+    (2021, 2022),
+]
+VAR_DIRS = {"tmp": "tmp", "pre": "pre"}
 
 app = typer.Typer(add_completion=False, help=__doc__)
 
 
 def _download(url: str, dst: Path) -> None:
-    if dst.exists() and dst.stat().st_size > 100_000_000:
-        typer.echo(f"  • кэш: {dst.name} ({dst.stat().st_size / 1e6:.0f} МБ)")
-        return
+    # Декадные файлы 10-25 МБ; считаем кэшем если ≥ 5 МБ.
+    if dst.exists() and dst.stat().st_size > 5_000_000:
+        return  # silent cache hit для краткости логов
     typer.echo(f"  • {dst.name}")
     dst.parent.mkdir(parents=True, exist_ok=True)
     # CRU UEA сервер медленный (~130 КБ/с) и может прерывать соединение —
@@ -68,10 +74,22 @@ def _download(url: str, dst: Path) -> None:
 
 @app.command()
 def main() -> None:
-    for var, url in FILES.items():
-        dst = RAW_DIR / f"cru_ts4.07.1901.2022.{var}.dat.nc.gz"
-        _download(url, dst)
-    typer.echo(f"  ✓ raw в {RAW_DIR.relative_to(ROOT)}")
+    failed = []
+    for var, dir_name in VAR_DIRS.items():
+        for y0, y1 in DECADES:
+            url = f"{BASE}/{dir_name}/cru_ts4.07.{y0}.{y1}.{var}.dat.nc.gz"
+            dst = RAW_DIR / f"cru_ts4.07.{y0}.{y1}.{var}.dat.nc.gz"
+            try:
+                _download(url, dst)
+            except Exception as e:
+                typer.echo(f"  ⚠ {dst.name}: {e}")
+                failed.append(dst.name)
+    n_total = len(VAR_DIRS) * len(DECADES)
+    n_ok = n_total - len(failed)
+    typer.echo(f"  ✓ {n_ok}/{n_total} декад в {RAW_DIR.relative_to(ROOT)}")
+    if failed:
+        typer.echo(f"  ⚠ упало: {failed}")
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
