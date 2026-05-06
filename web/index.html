@@ -42,13 +42,18 @@
     .koppen-legend .koppen-row { display: flex; align-items: center; gap: 5px; padding: 1px 0; }
     .koppen-legend .sw { display: inline-block; width: 14px; height: 11px; border: 1px solid #888; flex-shrink: 0; }
     #climatograph {
-      position: absolute; bottom: 12px; right: 12px; z-index: 10;
-      background: #fff; color: #222; border-radius: 6px;
+      position: absolute !important; bottom: 12px; right: 12px; z-index: 10;
+      background: #ffffff !important;
+      color: #222 !important;
+      border-radius: 6px;
       padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
       width: 420px; display: none;
-      color-scheme: only light;
+      color-scheme: light !important;
     }
-    #climatograph * { color: inherit; }
+    #climatograph,
+    #climatograph * {
+      color-scheme: light !important;
+    }
     #climatograph .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     #climatograph .head .close { cursor: pointer; color: #888; font-size: 18px; }
     .popup-content { font-size: 13px; line-height: 1.4; max-width: 280px; }

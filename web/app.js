@@ -956,6 +956,10 @@ function showClimatograph(data, lat, lng) {
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();
+  // Принудительно светлая тема Chart.js (иначе наследует prefers-color-scheme).
+  Chart.defaults.color = '#222';
+  Chart.defaults.borderColor = '#ccc';
+  Chart.defaults.backgroundColor = '#fff';
   const COLOR_T = '#e63946';
   const COLOR_P = '#3a86ff';
   // Подписи значений T над точками с цветным halo
