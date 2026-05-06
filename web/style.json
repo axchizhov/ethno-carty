@@ -678,6 +678,28 @@
       }
     },
     {
+      "id": "minerals",
+      "type": "circle",
+      "source": "vectors",
+      "source-layer": "minerals",
+      "minzoom": 3,
+      "layout": { "visibility": "none" },
+      "paint": {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.6, 6, 2.6, 9, 4.5],
+        "circle-color": [
+          "match", ["get", "category"],
+          "ferrous",    "#525252",
+          "nonferrous", "#1f78b4",
+          "precious",   "#fdbf2c",
+          "nonmetal",   "#7f6f47",
+          "#888"
+        ],
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 0.5,
+        "circle-opacity": 0.75
+      }
+    },
+    {
       "id": "settlements",
       "type": "circle",
       "source": "vectors",

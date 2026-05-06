@@ -216,6 +216,7 @@ let geographyClickable = false;
 let bordersVisible = false;
 let osmHistoricVisible = false;
 let biomesVisible = false;
+let mineralsVisible = false;
 
 const GEOGRAPHY_CLICK_LAYERS = [
   'geography-rivers',
@@ -281,6 +282,7 @@ const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
 const showBiomes = document.getElementById('show-biomes');
+const showMinerals = document.getElementById('show-minerals');
 
 // 4. Загрузка хронологий и эпох с бэкенда
 async function loadChronologies() {
@@ -730,6 +732,42 @@ const BIOME_LABELS = {
   98: 'Озёра (тип внутренних вод)',
   99: 'Скалы и лёд',
 };
+
+showMinerals.addEventListener('change', () => {
+  mineralsVisible = showMinerals.checked;
+  if (map.getLayer('minerals')) {
+    map.setLayoutProperty('minerals', 'visibility', mineralsVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('minerals-legend');
+  if (legend) legend.style.display = mineralsVisible ? 'block' : 'none';
+});
+
+const MINERAL_LABELS = {
+  ferrous:    'чёрные металлы',
+  nonferrous: 'цветные металлы',
+  precious:   'драгоценные / радиоактивные',
+  nonmetal:   'неметаллы',
+};
+
+map.on('click', 'minerals', (e) => {
+  if (!mineralsVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="USGS MRDS">📖</span></h3>
+      <div class="meta"><strong>${MINERAL_LABELS[p.category] || p.category}</strong></div>
+      ${p.commodities ? `<div class="meta">${p.commodities}</div>` : ''}
+      ${p.dev_stat ? `<div class="meta">${p.dev_stat}</div>` : ''}
+      ${(p.country || p.state) ? `<div class="meta">${[p.state, p.country].filter(Boolean).join(', ')}</div>` : ''}
+      <div class="source">USGS Mineral Resources Data System (public domain).</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'minerals', () => {
+  if (mineralsVisible) map.getCanvas().style.cursor = 'pointer';
+});
+map.on('mouseleave', 'minerals', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'biomes-fill', (e) => {
   if (!biomesVisible) return;
