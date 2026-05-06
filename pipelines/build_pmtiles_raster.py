@@ -31,6 +31,7 @@ from rasterio.warp import calculate_default_transform, reproject
 
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = ROOT / "data" / "processed" / "worldclim"
+DEM_DIR = ROOT / "data" / "processed" / "dem"
 RGB_DIR = ROOT / "data" / "processed" / "worldclim_rgb"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 
@@ -66,6 +67,9 @@ LAYERS = {
     "gdd10":   {"cmap": "inferno","vmin": 0,     "vmax": 6000, "label": "∑T акт., GDD>10°C"},
     "veg_days":{"cmap": "viridis","vmin": 0,     "vmax": 365,  "label": "длина вегетационного периода, дней"},
     "aridity": {"cmap": "BrBG",   "vmin": 0,     "vmax": 2,    "label": "индекс аридности P/PET"},
+    # Рельеф (GMTED2010 30 arc-sec)
+    "elevation": {"cmap": "terrain", "vmin": -500, "vmax": 5000, "label": "высота, м",     "src_dir": DEM_DIR},
+    "slope":     {"cmap": "magma",   "vmin": 0,    "vmax": 30,   "label": "крутизна склона, °", "src_dir": DEM_DIR},
 }
 
 app = typer.Typer(add_completion=False, help=__doc__)
@@ -157,9 +161,10 @@ def main() -> None:
     PMTILES_DIR.mkdir(parents=True, exist_ok=True)
 
     for layer, cfg in LAYERS.items():
-        src = PROCESSED_DIR / f"{layer}.tif"
+        src_dir = cfg.get("src_dir") or PROCESSED_DIR
+        src = src_dir / f"{layer}.tif"
         if not src.exists():
-            typer.echo(f"  ⚠ пропуск: {src.name} не найден")
+            typer.echo(f"  ⚠ пропуск: {src} не найден")
             continue
         rgb = RGB_DIR / f"{layer}_rgb.tif"
         rgb_3857 = RGB_DIR / f"{layer}_rgb_3857.tif"

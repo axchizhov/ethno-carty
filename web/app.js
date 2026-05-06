@@ -118,6 +118,7 @@ const COLORMAPS = {
   magma:   ['#000004','#180f3d','#440f76','#721f81','#9e2f7f','#cd4071','#f1605d','#fd9668','#feca8d','#fcfdbf'],
   inferno: ['#000004','#1b0c41','#4a0c6b','#781c6d','#a52c60','#cf4446','#ed6925','#fb9a06','#f7d13d','#fcffa4'],
   BrBG:    ['#543005','#8c510a','#bf812d','#dfc27d','#f6e8c3','#f5f5f5','#c7eae5','#80cdc1','#35978f','#01665e','#003c30'],
+  terrain: ['#003366','#7ad3f7','#94c8b3','#fbf4d4','#c0a16b','#7d4e22','#5c3d1f','#ffffff'],
 };
 
 // vmin/vmax/cmap/unit для каждого слоя (синхронно с pipelines/build_pmtiles_raster.py LAYERS).
@@ -145,6 +146,8 @@ const LAYER_PALETTES = {
   gdd10:    { cmap: 'inferno',vmin: 0,   vmax: 6000, unit: '°C·сут' },
   veg_days: { cmap: 'viridis',vmin: 0,   vmax: 365,  unit: 'дней' },
   aridity:  { cmap: 'BrBG',   vmin: 0,   vmax: 2,    unit: 'P/PET' },
+  elevation:{ cmap: 'terrain',vmin: -500,vmax: 5000, unit: 'м'      },
+  slope:    { cmap: 'magma',  vmin: 0,   vmax: 30,   unit: '°'      },
 };
 
 // Краткие пояснения для каждого климат-слоя (показываются под селектором).
@@ -174,6 +177,8 @@ const LAYER_DESCRIPTIONS = {
   gdd10:    'Сумма активных температур (T>10°C × 30 дней/мес). Овёс <1500, рожь 1500–1800, пшеница 1800–2200, кукуруза >2400 °C·сут.',
   veg_days: 'Длина вегетационного периода (приближённо: дней с T>5°C, по 30 на месяц).',
   aridity:  'Индекс аридности P/PET (Торнтуэйт). <0.5 — сухо, 0.5–1 — субгумидно, >1 — гумидно.',
+  elevation:'Высота над уровнем моря (GMTED2010 30 arc-sec, ~1 км). От -500 (Каспий) до 5000 м (Тибет, Анды).',
+  slope:    'Крутизна склона (°), посчитана из GMTED2010 центральными разностями. Влияет на хозяйственную пригодность и эрозию.',
 };
 
 function colorOf(cultureId) {

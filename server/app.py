@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "web"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
+DEM_DIR = ROOT / "data" / "processed" / "dem"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
@@ -186,6 +187,29 @@ def climatograph(
             "p_mm": p_values,
         }
     )
+
+
+@app.get("/elevation")
+def elevation(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+) -> JSONResponse:
+    """Возвращает высоту (м) и крутизну склона (°) в точке.
+    Источник: GMTED2010 30 arc-sec (~1 км).
+    """
+    elev_tif = DEM_DIR / "elevation.tif"
+    slope_tif = DEM_DIR / "slope.tif"
+    if not elev_tif.exists():
+        raise HTTPException(503, "DEM ещё не подготовлен (запустите download_dem).")
+    elev_v = _sample(_open_tif(elev_tif), lat, lon)
+    slope_v = _sample(_open_tif(slope_tif), lat, lon) if slope_tif.exists() else None
+    return JSONResponse({
+        "lat": lat,
+        "lon": lon,
+        "elevation_m": elev_v,
+        "slope_deg": slope_v,
+        "source": "GMTED2010 30 arc-sec (USGS)",
+    })
 
 
 @app.api_route("/pmtiles/{name}", methods=["GET", "HEAD"])

@@ -16,12 +16,11 @@ Public domain.
 """
 from __future__ import annotations
 
-import shutil
-import subprocess
 import zipfile
 from pathlib import Path
 
 import httpx
+import numpy as np
 import rasterio
 import rasterio.windows
 import typer
@@ -62,47 +61,96 @@ def _download(url: str, dst: Path) -> None:
 
 
 def _clip_to_bbox(src_path: Path, dst_path: Path) -> None:
-    """Обрезаем глобальный raster до BBOX через rasterio Window."""
+    """Обрезаем глобальный raster до BBOX через rasterio Window.
+    Принудительно выводим в GeoTIFF — исходник может быть ESRI Grid (AIG)
+    и rasterio не умеет писать в него.
+    """
     typer.echo(f"  • clip → {dst_path.name}")
     with rasterio.open(src_path) as src:
         win = rasterio.windows.from_bounds(
             BBOX.west, BBOX.south, BBOX.east, BBOX.north,
             transform=src.transform,
         )
-        # clamp
         win = win.intersection(Window(0, 0, src.width, src.height))
         win = win.round_offsets(op="floor").round_lengths(op="ceil")
         data = src.read(1, window=win)
         new_transform = src.window_transform(win)
-        profile = src.profile.copy()
-        profile.update(
-            height=int(win.height),
-            width=int(win.width),
-            transform=new_transform,
-            compress="DEFLATE",
-            tiled=True,
-        )
+        profile = {
+            "driver": "GTiff",
+            "height": int(win.height),
+            "width": int(win.width),
+            "count": 1,
+            "dtype": data.dtype,
+            "crs": src.crs,
+            "transform": new_transform,
+            "compress": "DEFLATE",
+            "tiled": True,
+            "nodata": src.nodata,
+        }
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         with rasterio.open(dst_path, "w", **profile) as dst:
             dst.write(data, 1)
 
 
 def _compute_slope(elev_path: Path, slope_path: Path) -> None:
-    """gdaldem slope — в градусах, по наклону рельефа."""
-    if shutil.which("gdaldem") is None:
-        typer.echo("  ⚠ gdaldem не найден — пропуск slope")
-        return
+    """Slope в градусах через центральные разности.
+    Аналог gdaldem slope, но без зависимости от GDAL CLI.
+    """
     typer.echo(f"  • slope → {slope_path.name}")
-    if slope_path.exists():
-        slope_path.unlink()
-    subprocess.run([
-        "gdaldem", "slope",
-        str(elev_path), str(slope_path),
-        "-compute_edges",
-        "-of", "GTiff",
-        "-co", "COMPRESS=DEFLATE",
-        "-co", "TILED=YES",
-    ], check=True)
+    with rasterio.open(elev_path) as src:
+        z = src.read(1).astype(np.float32)
+        transform = src.transform
+        nodata = src.nodata
+        h, w = z.shape
+
+        # Размеры ячейки в метрах. Долгота × cos(lat), широта — постоянна.
+        pixel_x_deg = abs(transform.a)
+        pixel_y_deg = abs(transform.e)
+        # Для каждой строки своя ширина в метрах (масштабируем по cos lat).
+        rows = np.arange(h)
+        # transform.f = y координата верхнего края; transform.e = высота пикселя
+        # (отрицательная для north-up). Центр строки.
+        lats = transform.f + (rows + 0.5) * transform.e  # noqa
+        cy_m = pixel_y_deg * 111319.5
+        cx_m_per_row = (pixel_x_deg * 111319.5 * np.cos(np.radians(lats))).astype(np.float32)
+        # Защитимся от нуля у полюсов
+        cx_m_per_row = np.maximum(cx_m_per_row, 1e-3)
+
+        # Маска NoData
+        if nodata is not None:
+            mask = z == nodata
+            z = np.where(mask, np.nan, z)
+        else:
+            mask = np.zeros_like(z, dtype=bool)
+
+        # Центральные разности; заполняем границы edge
+        zx = np.empty_like(z)
+        zy = np.empty_like(z)
+        zx[:, 1:-1] = (z[:, 2:] - z[:, :-2]) / (2.0 * cx_m_per_row[:, None])
+        zx[:, 0]    = (z[:, 1]  - z[:, 0]   ) / cx_m_per_row[:, None][:, 0]
+        zx[:, -1]   = (z[:, -1] - z[:, -2]  ) / cx_m_per_row[:, None][:, 0]
+        zy[1:-1, :] = (z[2:, :] - z[:-2, :]) / (2.0 * cy_m)
+        zy[0, :]    = (z[1, :]  - z[0, :]  ) / cy_m
+        zy[-1, :]   = (z[-1, :] - z[-2, :] ) / cy_m
+
+        slope_rad = np.arctan(np.sqrt(zx ** 2 + zy ** 2))
+        slope_deg = np.degrees(slope_rad).astype(np.float32)
+        slope_deg[mask] = -9999.0
+
+        profile = {
+            "driver": "GTiff",
+            "height": h,
+            "width": w,
+            "count": 1,
+            "dtype": "float32",
+            "crs": src.crs,
+            "transform": transform,
+            "compress": "DEFLATE",
+            "tiled": True,
+            "nodata": -9999.0,
+        }
+        with rasterio.open(slope_path, "w", **profile) as dst:
+            dst.write(slope_deg, 1)
 
 
 def _unzip_grid(zip_path: Path, dst_dir: Path) -> Path:
