@@ -21,8 +21,6 @@ from pathlib import Path
 import typer
 from shapely.geometry import Point, shape
 
-from pipelines._arrows import linestring_to_arrows
-
 ROOT = Path(__file__).resolve().parents[1]
 SETTLEMENTS_DIR = ROOT / "catalog" / "settlements"
 CULTURES_DIR = ROOT / "catalog" / "cultures"
@@ -109,46 +107,6 @@ def _cultures_to_geojson(out_path: Path) -> int:
     return len(features)
 
 
-def _geography_with_arrows(out_path: Path) -> int:
-    """Копирует geography.geojson и добавляет треугольники-стрелки для крупных рек.
-
-    Стрелки добавляются как отдельные features с geo_type='river_arrow_tri'
-    и feature_kind='arrow', чтобы стилизовать их как fill (не зависим
-    от шрифта demotiles, у которого нет глифов U+2192/U+25B6).
-    """
-    if not GEOGRAPHY_FILE.exists():
-        out_path.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
-        return 0
-    data = json.loads(GEOGRAPHY_FILE.read_text())
-    feats = list(data.get("features", []))
-    river_count = 0
-    for f in list(feats):
-        p = f.get("properties", {}) or {}
-        if p.get("geo_type") != "river":
-            continue
-        try:
-            sr = int(p.get("scalerank", 99))
-        except (TypeError, ValueError):
-            sr = 99
-        if sr > 5:
-            continue
-        # Шаг ~3° по долготе/широте, размер ~0.45° — хорошо видно на zoom 3-6.
-        feats.extend(linestring_to_arrows(
-            f.get("geometry"),
-            interval_deg=3.0,
-            size_deg=0.45,
-            inherit_props={
-                "geo_type": "river_arrow_tri",
-                "name": p.get("name", ""),
-                "scalerank": sr,
-            },
-        ))
-        river_count += 1
-    out_path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False))
-    typer.echo(f"  • river-arrows:  стрелки для {river_count} крупных рек")
-    return len(feats)
-
-
 def _osm_historic_filtered(out_path: Path) -> int:
     """Фильтрует raw OSM по релевантным тегам (archaeological_site, fort)."""
     if not OSM_HISTORIC_FILE.exists():
@@ -175,25 +133,8 @@ def _nomadic_to_geojson(out_path: Path) -> int:
         era_id = _era_id_from_filename(gj_path.stem)
         data = json.loads(gj_path.read_text())
         for feat in data.get("features", []):
-            props = feat.setdefault("properties", {})
-            props["era_id"] = era_id
+            feat.setdefault("properties", {})["era_id"] = era_id
             features.append(feat)
-            # Стрелки направления — только для directional_route
-            if props.get("nomadic_layer") == "directional_route":
-                inherit = {
-                    "era_id": era_id,
-                    "nomadic_layer": "directional_route",
-                    "culture_id": props.get("culture_id"),
-                    "name_ru": props.get("name_ru"),
-                    "date_start": props.get("date_start"),
-                    "date_end": props.get("date_end"),
-                }
-                features.extend(linestring_to_arrows(
-                    feat.get("geometry"),
-                    interval_deg=2.5,
-                    size_deg=0.5,
-                    inherit_props=inherit,
-                ))
     out_path.write_text(
         json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
     )
@@ -211,23 +152,8 @@ def _maritime_to_geojson(out_path: Path) -> int:
         era_id = _era_id_from_filename(gj_path.stem)
         data = json.loads(gj_path.read_text())
         for feat in data.get("features", []):
-            props = feat.setdefault("properties", {})
-            props["era_id"] = era_id
+            feat.setdefault("properties", {})["era_id"] = era_id
             features.append(feat)
-            inherit = {
-                "era_id": era_id,
-                "maritime_layer": props.get("maritime_layer"),
-                "route_id": props.get("route_id"),
-                "name_ru": props.get("name_ru"),
-                "date_start": props.get("date_start"),
-                "date_end": props.get("date_end"),
-            }
-            features.extend(linestring_to_arrows(
-                feat.get("geometry"),
-                interval_deg=6.0,
-                size_deg=0.8,
-                inherit_props=inherit,
-            ))
     out_path.write_text(
         json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
     )
@@ -293,7 +219,12 @@ def main() -> None:
             shutil.copy(REGIONS_FILE, r_gj)
         else:
             r_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
-        n_g = _geography_with_arrows(g_gj)
+        if GEOGRAPHY_FILE.exists():
+            shutil.copy(GEOGRAPHY_FILE, g_gj)
+            n_g = len(json.loads(GEOGRAPHY_FILE.read_text()).get("features", []))
+        else:
+            g_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_g = 0
         n_o = _osm_historic_filtered(o_gj)
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")

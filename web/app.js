@@ -427,12 +427,7 @@ function applyFilters() {
   }
   // Кочевые маршруты: для каждого подслоя свой тип объекта (nomadic_layer);
   // плюс общий фильтр по эпохе и по выбранным культурам.
-  // Стрелки направления — отдельные Polygon-features с feature_kind=arrow,
-  // их нужно явно исключить из layer'а трассы (line) и явно включить в layer
-  // стрелок (fill), чтобы не дублировались.
   const nomadicCultureFilter = ['in', ['get', 'culture_id'], ['literal', [...enabledCultures]]];
-  const notArrow = ['!=', ['coalesce', ['get', 'feature_kind'], ''], 'arrow'];
-  const isArrow  = ['==', ['get', 'feature_kind'], 'arrow'];
   const NOMADIC_LAYER_TYPE = {
     'nomadic-summer': 'summer_pasture',
     'nomadic-summer-outline': 'summer_pasture',
@@ -445,15 +440,13 @@ function applyFilters() {
   for (const layerId of NOMADIC_LAYERS) {
     if (!map.getLayer(layerId)) continue;
     const typeFilter = ['==', ['get', 'nomadic_layer'], NOMADIC_LAYER_TYPE[layerId]];
-    const kindFilter = layerId === 'nomadic-directional-arrows' ? isArrow : notArrow;
-    map.setFilter(layerId, ['all', typeFilter, kindFilter, eraFilter, nomadicCultureFilter]);
+    map.setFilter(layerId, ['all', typeFilter, eraFilter, nomadicCultureFilter]);
     map.setLayoutProperty(layerId, 'visibility', nomadicVisible ? 'visible' : 'none');
   }
-  // Морские пути: трасса — линия, стрелка — Polygon-треугольник.
+  // Морские пути: только по фильтру эпохи (без культурного фильтра).
   for (const layerId of MARITIME_LAYERS) {
     if (!map.getLayer(layerId)) continue;
-    const kindFilter = layerId === 'maritime-arrows' ? isArrow : notArrow;
-    map.setFilter(layerId, ['all', kindFilter, eraFilter]);
+    map.setFilter(layerId, eraFilter);
     map.setLayoutProperty(layerId, 'visibility', maritimeVisible ? 'visible' : 'none');
   }
   // Слой регионов
@@ -1337,8 +1330,55 @@ map.on('click', 'regions-fill', (e) => {
   new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
 });
 
+// Иконки-стрелки для symbol-on-line layers. Demotiles glyphs не содержат
+// глифов U+2192 (→) / U+25B6 (▶), поэтому стрелки рендерятся через
+// icon-image: каждая иконка — это PNG, нарисованный в canvas из SVG.
+// Цвета для разных категорий маршрутов запекаются в иконку (без SDF —
+// не нужно tinting, разнообразия 7 иконок достаточно).
+async function addArrowIcon(name, color) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="20" viewBox="0 0 24 20">
+    <path d="M2 10 L18 10 M11 3 L20 10 L11 17"
+          stroke="${color}" stroke-width="3.2" fill="none"
+          stroke-linecap="round" stroke-linejoin="round"
+          paint-order="stroke"/>
+    <path d="M2 10 L18 10 M11 3 L20 10 L11 17"
+          stroke="white" stroke-width="1.0" fill="none"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+  const blob = new Blob([svg], {type: 'image/svg+xml'});
+  const url = URL.createObjectURL(blob);
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image(48, 40);
+    i.onload  = () => resolve(i);
+    i.onerror = reject;
+    i.src = url;
+  });
+  // 2× для retina, чтобы при icon-size=1 рендерилось 24×20 на экране.
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 40;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, 48, 40);
+  const data = ctx.getImageData(0, 0, 48, 40);
+  if (map.hasImage(name)) map.removeImage(name);
+  map.addImage(name, data, { pixelRatio: 2 });
+  URL.revokeObjectURL(url);
+}
+
+async function loadArrowIcons() {
+  await Promise.all([
+    addArrowIcon('arrow-river',          '#1c4a6e'),  // тёмно-синий
+    addArrowIcon('arrow-nomadic',        '#c1121f'),  // красный
+    addArrowIcon('arrow-maritime-trade', '#1f78b4'),  // синий
+    addArrowIcon('arrow-maritime-colon', '#33a02c'),  // зелёный
+    addArrowIcon('arrow-maritime-explor','#ff7f00'),  // оранжевый
+    addArrowIcon('arrow-maritime-raid',  '#c1121f'),  // красный
+    addArrowIcon('arrow-maritime-mil',   '#6a3d9a'),  // фиолетовый
+  ]);
+}
+
 // 11. Старт
 map.on('load', async () => {
+  await loadArrowIcons();
   await Promise.all([loadChronologies(), loadRegions()]);
   buildCultureList();
   addHeatmapLayers();
