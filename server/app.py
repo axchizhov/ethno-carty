@@ -31,6 +31,7 @@ WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
 SOILS_DIR = ROOT / "data" / "processed" / "soils"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
+CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
@@ -310,15 +311,30 @@ WRB_NAMES_RU = {
 }
 
 
+def _paleo_climate_paths(year_ce: int) -> tuple[Path, Path] | None:
+    """Возвращает (tas_dir, pr_dir) для CHELSA-среза, либо None если нет данных.
+    Структура: data/processed/chelsa_trace21k/<year_ce>/{tas|pr}_NN.tif.
+    """
+    folder = CHELSA_PALEO_DIR / str(year_ce)
+    if not folder.exists():
+        return None
+    # Проверим наличие хоть одного месяца (tas_01).
+    if not (folder / "tas_01.tif").exists():
+        return None
+    return folder, folder
+
+
 @app.get("/climatograph")
 def climatograph(
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
     era: str = Query("era_b"),
+    year_ce: int | None = Query(None, description="Год CE для палеоклимата (CHELSA-TraCE21k); если не указан — WorldClim"),
 ) -> JSONResponse:
-    """12 значений T и Pr. На фазе 1 всегда WorldClim, регион определяет
-    только метаданные ответа. На фазе 3 (CHELSA-TraCE21k) регион выбирает
-    срез палеоклимата."""
+    """12 значений T и Pr.
+    - year_ce не указан → WorldClim 1970-2000 (как было до v2).
+    - year_ce указан → ближайший доступный CHELSA-TraCE21k срез из time_axis.
+    """
     if not WORLDCLIM_DIR.exists():
         raise HTTPException(503, "Климатические данные ещё не подготовлены.")
 
@@ -327,13 +343,31 @@ def climatograph(
     era_obj = next((e for e in eras_data if e["id"] == era), None)
     era_resolved = _resolve_era_dates(era_obj, region_id) if era_obj else {}
 
+    # Источник данных: WorldClim современный или CHELSA палео-срез.
+    used_year_ce: int | None = None
+    source_label = "WorldClim 2.1 (1970–2000)"
+    paleo_dir: Path | None = None
+    if year_ce is not None:
+        from pipelines.time_axis import is_present_day, nearest_stop, year_ce_to_human
+        nearest_year, _timestep = nearest_stop(year_ce)
+        if not is_present_day(nearest_year):
+            paths = _paleo_climate_paths(nearest_year)
+            if paths is not None:
+                paleo_dir, _ = paths
+                used_year_ce = nearest_year
+                source_label = f"CHELSA-TraCE21k {year_ce_to_human(nearest_year)}"
+
     t_values: list[float | None] = []
     p_values: list[float | None] = []
     for m in range(1, 13):
-        t_path = WORLDCLIM_DIR / f"tavg_{m:02d}.tif"
-        p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
+        if paleo_dir is not None:
+            t_path = paleo_dir / f"tas_{m:02d}.tif"
+            p_path = paleo_dir / f"pr_{m:02d}.tif"
+        else:
+            t_path = WORLDCLIM_DIR / f"tavg_{m:02d}.tif"
+            p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
         if not (t_path.exists() and p_path.exists()):
-            raise HTTPException(503, f"Нет данных за месяц {m}.")
+            raise HTTPException(503, f"Нет данных за месяц {m} ({t_path}).")
         t_values.append(_sample(_open_tif(t_path), lat, lon))
         p_values.append(_sample(_open_tif(p_path), lat, lon))
 
@@ -365,7 +399,8 @@ def climatograph(
             "era": era,
             "region_id": region_id,
             "era_resolved": era_resolved,
-            "source": "WorldClim 2.1 (1970–2000)",
+            "source": source_label,
+            "year_ce": used_year_ce,
             "months": list(range(1, 13)),
             "t_celsius": t_values,
             "p_mm": p_values,
@@ -381,6 +416,23 @@ def climatograph(
             "biome": biome,
         }
     )
+
+
+@app.get("/time_axis")
+def time_axis() -> JSONResponse:
+    """Список 15 дискретных стопов ([year_ce, timestep, human_label, has_data])
+    для UI-слайдера палео-режима."""
+    from pipelines.time_axis import TIME_AXIS, year_ce_to_human
+    out = []
+    for year_ce, timestep in TIME_AXIS:
+        has_data = (CHELSA_PALEO_DIR / str(year_ce) / "tas_01.tif").exists()
+        out.append({
+            "year_ce": year_ce,
+            "timestep": timestep,
+            "label": year_ce_to_human(year_ce),
+            "has_data": has_data,
+        })
+    return JSONResponse(out)
 
 
 @app.get("/elevation")

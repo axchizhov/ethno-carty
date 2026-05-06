@@ -311,9 +311,24 @@
     </details>
 
     <!-- ────────── БЛОК 2: Историческая природа (палео) ────────── -->
-    <details class="block" open>
+    <details class="block">
     <summary class="block-h">Историческая природа (палео)</summary>
-    <div class="muted block-intro">Палеоклимат и палеобиомы. Независимая ось времени 21 kyr BP → 1990 CE. <em>В разработке (Фаза 2)</em>.</div>
+    <div class="muted block-intro">Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990 CE, 15 стопов). Независимая ось времени.</div>
+    <label>
+      <input type="checkbox" id="paleo-mode">
+      Палео-режим
+    </label>
+    <div id="paleo-controls" style="display:none;margin-left:22px;">
+      <div class="muted" style="font-size:11px;">Год:</div>
+      <input type="range" id="paleo-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
+      <datalist id="paleo-stops"></datalist>
+      <div id="paleo-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
+      <div id="paleo-data-status" class="muted" style="font-size:10px;margin-top:2px;"></div>
+      <label style="margin-top:6px;">
+        <input type="checkbox" id="paleo-sync-era" checked>
+        <span style="font-size:11px;">Синхронизировать с эпохой</span>
+      </label>
+    </div>
     </details>
 
     <!-- ────────── БЛОК 3: Народы и культуры эпохи ────────── -->

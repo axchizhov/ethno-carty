@@ -227,6 +227,10 @@ let biomesVisible = false;
 let mineralsVisible = false;
 let ethnicGroupsVisible = false;
 let hydeVisible = false;
+let paleoMode = false;
+let paleoSyncEra = true;
+let paleoYearCe = 1990;
+let timeAxis = [];  // загружается с /time_axis
 let hydeVar = 'popd';
 
 // HYDE 3.3 годы и формат имён файлов: hyde_<var>_<label>.pmtiles
@@ -395,6 +399,65 @@ function rebuildEraSelect() {
     eraSelect.appendChild(opt);
   }
   updateEraDesc();
+}
+
+async function loadTimeAxis() {
+  try {
+    const res = await fetch('/time_axis');
+    timeAxis = await res.json();
+  } catch {
+    timeAxis = [];
+  }
+  // Заполняем datalist
+  const dl = document.getElementById('paleo-stops');
+  if (dl) {
+    dl.innerHTML = '';
+    timeAxis.forEach((stop, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.label = stop.label;
+      dl.appendChild(opt);
+    });
+  }
+  const slider = document.getElementById('paleo-slider');
+  if (slider) {
+    slider.max = String(Math.max(timeAxis.length - 1, 0));
+    slider.value = String(timeAxis.length - 1);
+  }
+  updatePaleoYearLabel();
+}
+
+function updatePaleoYearLabel() {
+  const slider = document.getElementById('paleo-slider');
+  const label = document.getElementById('paleo-year-label');
+  const status = document.getElementById('paleo-data-status');
+  if (!slider || !timeAxis.length) return;
+  const idx = +slider.value;
+  const stop = timeAxis[idx];
+  if (!stop) return;
+  paleoYearCe = stop.year_ce;
+  if (label) label.textContent = stop.label + (stop.year_ce === 1990 ? ' (= WorldClim)' : '');
+  if (status) {
+    status.textContent = stop.has_data || stop.year_ce === 1990
+      ? '✓ данные доступны'
+      : '⚠ данные не скачаны (см. backfill CHELSA-TraCE21k)';
+    status.style.color = stop.has_data || stop.year_ce === 1990 ? '#b6e8b6' : '#ffbe0b';
+  }
+}
+
+function paleoNearestForEra() {
+  // year_ce центра эпохи: midpoint of date_start..date_end в era.
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return null;
+  const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
+  if (!timeAxis.length) return null;
+  let best = 0;
+  let bestDist = Math.abs(mid - timeAxis[0].year_ce);
+  for (let i = 1; i < timeAxis.length; i++) {
+    const d = Math.abs(mid - timeAxis[i].year_ce);
+    if (d < bestDist) { best = i; bestDist = d; }
+  }
+  return best;
 }
 
 async function loadRegions() {
@@ -625,6 +688,50 @@ eraSelect.addEventListener('change', () => {
   updateEraDesc();
   applyFilters();
   if (hydeVisible) applyHydeLayer();
+  if (paleoMode && paleoSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null) {
+      const slider = document.getElementById('paleo-slider');
+      if (slider) slider.value = String(idx);
+      updatePaleoYearLabel();
+    }
+  }
+});
+
+// Палео-режим UI
+const paleoModeCb = document.getElementById('paleo-mode');
+const paleoControls = document.getElementById('paleo-controls');
+const paleoSlider = document.getElementById('paleo-slider');
+const paleoSyncCb = document.getElementById('paleo-sync-era');
+
+paleoModeCb?.addEventListener('change', () => {
+  paleoMode = paleoModeCb.checked;
+  if (paleoControls) paleoControls.style.display = paleoMode ? 'block' : 'none';
+  if (paleoMode && paleoSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null && paleoSlider) {
+      paleoSlider.value = String(idx);
+      updatePaleoYearLabel();
+    }
+  }
+});
+paleoSlider?.addEventListener('input', () => {
+  // Когда пользователь вручную двигает слайдер — отключаем sync.
+  if (paleoSyncCb && paleoSyncCb.checked) {
+    paleoSyncCb.checked = false;
+    paleoSyncEra = false;
+  }
+  updatePaleoYearLabel();
+});
+paleoSyncCb?.addEventListener('change', () => {
+  paleoSyncEra = paleoSyncCb.checked;
+  if (paleoSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null && paleoSlider) {
+      paleoSlider.value = String(idx);
+      updatePaleoYearLabel();
+    }
+  }
 });
 
 chronologySelect.addEventListener('change', () => {
@@ -1171,7 +1278,8 @@ map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
   try {
-    const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    const yearParam = (paleoMode && paleoYearCe !== 1990) ? `&year_ce=${paleoYearCe}` : '';
+    const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}${yearParam}`);
     if (!r.ok) {
       alert('Климатограф недоступен (сервер вернул ' + r.status + ').');
       return;
@@ -1599,7 +1707,7 @@ async function loadArrowIcons() {
 // 11. Старт
 map.on('load', async () => {
   await loadArrowIcons();
-  await Promise.all([loadChronologies(), loadRegions()]);
+  await Promise.all([loadChronologies(), loadRegions(), loadTimeAxis()]);
   buildCultureList();
   addHeatmapLayers();
   applyFilters();
