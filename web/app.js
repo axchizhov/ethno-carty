@@ -974,11 +974,11 @@ function drawPolarClimatogram(canvas, t, p) {
   const COLOR_P = CLIM_COLOR_P;
   const months = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
 
-  // Фиксированные шкалы (одинаковые для всех точек).
+  // Шкалы: одинаковые "опорные" границы для всех точек,
+  // но значения могут выходить за rOuter — это сразу показывает экстремум.
   const tLow = CLIM_T_MIN, tHigh = CLIM_T_MAX, pMax = CLIM_P_MAX;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const tToR = (v) => rInner + ((clamp(v, tLow, tHigh) - tLow) / (tHigh - tLow)) * (rOuter - rInner);
-  const pToR = (v) => rInner + (clamp(v, 0, pMax) / pMax) * (rOuter - rInner);
+  const tToR = (v) => rInner + ((v - tLow) / (tHigh - tLow)) * (rOuter - rInner);
+  const pToR = (v) => rInner + (v / pMax) * (rOuter - rInner);
 
   // Угол: январь = -90° (вверх), ПРОТИВ часовой стрелки
   const ang = (i) => (-Math.PI / 2) - (i * Math.PI / 6);
@@ -1150,7 +1150,9 @@ function showClimatograph(data, lat, lng) {
       scales: {
         p: {
           type: 'linear', position: 'left',
-          min: 0, max: CLIM_P_MAX,
+          // suggestedMin/Max — глобальные ориентиры, но если данные выходят —
+          // ось расширяется автоматически (нет жёсткого clip).
+          suggestedMin: 0, suggestedMax: CLIM_P_MAX,
           title:  { display: true, text: 'осадки, мм',     color: COLOR_P, font: { weight: '600', size: 12 } },
           ticks:  { color: COLOR_P, font: { weight: '500' } },
           grid:   { color: 'rgba(100,143,255,0.20)' },
@@ -1158,7 +1160,7 @@ function showClimatograph(data, lat, lng) {
         },
         t: {
           type: 'linear', position: 'right',
-          min: CLIM_T_MIN, max: CLIM_T_MAX,
+          suggestedMin: CLIM_T_MIN, suggestedMax: CLIM_T_MAX,
           title:  { display: true, text: 'температура, °C', color: COLOR_T, font: { weight: '600', size: 12 } },
           ticks:  { color: COLOR_T, font: { weight: '500' } },
           grid:   { drawOnChartArea: false },
