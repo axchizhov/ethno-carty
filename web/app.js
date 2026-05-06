@@ -427,7 +427,12 @@ function applyFilters() {
   }
   // Кочевые маршруты: для каждого подслоя свой тип объекта (nomadic_layer);
   // плюс общий фильтр по эпохе и по выбранным культурам.
+  // Стрелки направления — отдельные Polygon-features с feature_kind=arrow,
+  // их нужно явно исключить из layer'а трассы (line) и явно включить в layer
+  // стрелок (fill), чтобы не дублировались.
   const nomadicCultureFilter = ['in', ['get', 'culture_id'], ['literal', [...enabledCultures]]];
+  const notArrow = ['!=', ['coalesce', ['get', 'feature_kind'], ''], 'arrow'];
+  const isArrow  = ['==', ['get', 'feature_kind'], 'arrow'];
   const NOMADIC_LAYER_TYPE = {
     'nomadic-summer': 'summer_pasture',
     'nomadic-summer-outline': 'summer_pasture',
@@ -440,14 +445,15 @@ function applyFilters() {
   for (const layerId of NOMADIC_LAYERS) {
     if (!map.getLayer(layerId)) continue;
     const typeFilter = ['==', ['get', 'nomadic_layer'], NOMADIC_LAYER_TYPE[layerId]];
-    map.setFilter(layerId, ['all', typeFilter, eraFilter, nomadicCultureFilter]);
+    const kindFilter = layerId === 'nomadic-directional-arrows' ? isArrow : notArrow;
+    map.setFilter(layerId, ['all', typeFilter, kindFilter, eraFilter, nomadicCultureFilter]);
     map.setLayoutProperty(layerId, 'visibility', nomadicVisible ? 'visible' : 'none');
   }
-  // Морские пути: только по фильтру эпохи (без культурного фильтра — у морских
-  // путей нет culture_id; они привязаны к конкретным датам).
+  // Морские пути: трасса — линия, стрелка — Polygon-треугольник.
   for (const layerId of MARITIME_LAYERS) {
     if (!map.getLayer(layerId)) continue;
-    map.setFilter(layerId, eraFilter);
+    const kindFilter = layerId === 'maritime-arrows' ? isArrow : notArrow;
+    map.setFilter(layerId, ['all', kindFilter, eraFilter]);
     map.setLayoutProperty(layerId, 'visibility', maritimeVisible ? 'visible' : 'none');
   }
   // Слой регионов

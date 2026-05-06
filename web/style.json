@@ -208,41 +208,15 @@
     },
     {
       "id": "geography-river-arrows",
-      "type": "symbol",
+      "type": "fill",
       "source": "vectors",
       "source-layer": "geography",
-      "filter": ["all",
-        ["==", ["get", "geo_type"], "river"],
-        ["<=", ["coalesce", ["to-number", ["get", "scalerank"]], 99], 6]
-      ],
+      "filter": ["==", ["get", "geo_type"], "river_arrow_tri"],
       "minzoom": 2,
-      "layout": {
-        "symbol-placement": "line",
-        "symbol-spacing": [
-          "interpolate", ["linear"], ["zoom"],
-          2, 110,
-          5, 160,
-          9, 240
-        ],
-        "text-field": "▶",
-        "text-size": [
-          "interpolate", ["linear"], ["zoom"],
-          2, 13,
-          5, 18,
-          8, 24,
-          10, 28
-        ],
-        "text-rotation-alignment": "map",
-        "text-pitch-alignment": "map",
-        "text-keep-upright": false,
-        "text-allow-overlap": true,
-        "text-ignore-placement": true
-      },
       "paint": {
-        "text-color": "#1c4a6e",
-        "text-halo-color": "#fff",
-        "text-halo-width": 2.0,
-        "text-opacity": 0.95
+        "fill-color": "#1c4a6e",
+        "fill-outline-color": "#ffffff",
+        "fill-opacity": 0.85
       }
     },
     {
@@ -534,26 +508,20 @@
     },
     {
       "id": "nomadic-directional-arrows",
-      "type": "symbol",
+      "type": "fill",
       "source": "vectors",
       "source-layer": "nomadic",
-      "filter": ["==", ["get", "nomadic_layer"], "directional_route"],
+      "filter": ["all",
+        ["==", ["get", "nomadic_layer"], "directional_route"],
+        ["==", ["get", "feature_kind"], "arrow"]
+      ],
       "layout": {
-        "visibility": "none",
-        "symbol-placement": "line",
-        "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 2, 80, 6, 120, 9, 180],
-        "text-field": "▶",
-        "text-size": ["interpolate", ["linear"], ["zoom"], 2, 16, 6, 22, 9, 28],
-        "text-rotation-alignment": "map",
-        "text-pitch-alignment": "map",
-        "text-keep-upright": false,
-        "text-allow-overlap": true,
-        "text-ignore-placement": true
+        "visibility": "none"
       },
       "paint": {
-        "text-color": "#c1121f",
-        "text-halo-color": "#fff",
-        "text-halo-width": 2.0
+        "fill-color": "#c1121f",
+        "fill-outline-color": "#ffffff",
+        "fill-opacity": 0.95
       }
     },
     {
@@ -583,23 +551,15 @@
     },
     {
       "id": "maritime-arrows",
-      "type": "symbol",
+      "type": "fill",
       "source": "vectors",
       "source-layer": "maritime",
+      "filter": ["==", ["get", "feature_kind"], "arrow"],
       "layout": {
-        "visibility": "none",
-        "symbol-placement": "line",
-        "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 2, 110, 6, 160, 9, 220],
-        "text-field": "▶",
-        "text-size": ["interpolate", ["linear"], ["zoom"], 2, 14, 6, 20, 9, 26],
-        "text-rotation-alignment": "map",
-        "text-pitch-alignment": "map",
-        "text-keep-upright": false,
-        "text-allow-overlap": true,
-        "text-ignore-placement": true
+        "visibility": "none"
       },
       "paint": {
-        "text-color": [
+        "fill-color": [
           "match", ["get", "maritime_layer"],
           "trade_route", "#1f78b4",
           "colonization", "#33a02c",
@@ -608,8 +568,8 @@
           "military", "#6a3d9a",
           "#0277bd"
         ],
-        "text-halo-color": "#fff",
-        "text-halo-width": 2.0
+        "fill-outline-color": "#ffffff",
+        "fill-opacity": 0.95
       }
     },
     {
