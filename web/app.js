@@ -956,7 +956,9 @@ function showClimatograph(data, lat, lng) {
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
   if (climatographChart) climatographChart.destroy();
-  // Простой плагин для подписи значений T над точками
+  const COLOR_T = '#e63946';
+  const COLOR_P = '#3a86ff';
+  // Подписи значений T над точками с цветным halo
   const tempLabels = {
     id: 'tempLabels',
     afterDatasetsDraw(chart) {
@@ -973,12 +975,11 @@ function showClimatograph(data, lat, lng) {
         if (v == null) return;
         const text = v.toFixed(0);
         const x = point.x;
-        const y = point.y - 8;
-        // halo
+        const y = point.y - 9;
         c.lineWidth = 3;
         c.strokeStyle = '#fff';
         c.strokeText(text, x, y);
-        c.fillStyle = '#b21f2c';
+        c.fillStyle = COLOR_T;
         c.fillText(text, x, y);
       });
       c.restore();
@@ -990,22 +991,23 @@ function showClimatograph(data, lat, lng) {
       datasets: [
         {
           type: 'bar',
-          label: 'Осадки, мм',
+          label: 'Осадки',
           data: data.p_mm,
-          backgroundColor: '#3a86ff',
+          backgroundColor: COLOR_P,
+          borderColor: COLOR_P,
           yAxisID: 'p',
           order: 2,
         },
         {
           type: 'line',
-          label: 'T, °C',
+          label: 'Температура',
           data: data.t_celsius,
-          borderColor: '#b21f2c',
-          backgroundColor: '#b21f2c',
-          borderWidth: 2.5,
+          borderColor: COLOR_T,
+          backgroundColor: COLOR_T,
+          borderWidth: 3,
           pointRadius: 5,
           pointBackgroundColor: '#fff',
-          pointBorderColor: '#b21f2c',
+          pointBorderColor: COLOR_T,
           pointBorderWidth: 2,
           yAxisID: 't',
           tension: 0.3,
@@ -1017,21 +1019,47 @@ function showClimatograph(data, lat, lng) {
       responsive: false,
       animation: false,
       scales: {
-        p: { type: 'linear', position: 'left',  title: { display: true, text: 'мм' },
-             ticks: { color: '#222' }, grid: { color: '#eee' } },
-        t: { type: 'linear', position: 'right', title: { display: true, text: '°C' },
-             ticks: { color: '#222' }, grid: { drawOnChartArea: false } },
+        p: {
+          type: 'linear', position: 'left',
+          title:  { display: true, text: 'осадки, мм',     color: COLOR_P, font: { weight: '600', size: 12 } },
+          ticks:  { color: COLOR_P, font: { weight: '500' } },
+          grid:   { color: 'rgba(58,134,255,0.15)' },
+          border: { color: COLOR_P, width: 2 },
+        },
+        t: {
+          type: 'linear', position: 'right',
+          title:  { display: true, text: 'температура, °C', color: COLOR_T, font: { weight: '600', size: 12 } },
+          ticks:  { color: COLOR_T, font: { weight: '500' } },
+          grid:   { drawOnChartArea: false },
+          border: { color: COLOR_T, width: 2 },
+        },
         x: { ticks: { color: '#222', font: { weight: '600' } }, grid: { color: '#eee' } },
       },
       plugins: {
-        legend: { position: 'top', labels: { color: '#222' } },
+        legend: {
+          position: 'top',
+          labels: {
+            color: '#222',
+            font: { weight: '600' },
+            generateLabels: (chart) =>
+              chart.data.datasets.map((ds, i) => ({
+                text: ds.label + (ds.yAxisID === 't' ? ', °C' : ', мм'),
+                fillStyle: ds.backgroundColor,
+                strokeStyle: ds.borderColor,
+                lineWidth: 0,
+                fontColor: ds.yAxisID === 't' ? COLOR_T : COLOR_P,
+                datasetIndex: i,
+              })),
+          },
+        },
         tooltip: {
           mode: 'index',
           intersect: false,
           callbacks: {
             label: (ctx) => {
               const v = ctx.parsed.y;
-              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1));
+              const unit = ctx.dataset.yAxisID === 't' ? ' °C' : ' мм';
+              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1)) + unit;
             },
           },
         },
