@@ -948,6 +948,120 @@ map.on('dblclick', async (e) => {
   }
 });
 
+function drawPolarClimatogram(canvas, t, p) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2;
+  const rOuter = Math.min(W, H) / 2 - 30;
+  const rInner = 25;
+  const COLOR_T = '#e63946';
+  const COLOR_P = '#3a86ff';
+  const months = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
+
+  // Шкалы
+  const tMin = Math.min(...t), tMax = Math.max(...t);
+  const pMax = Math.max(...p, 1);
+  // T → радиус: ноль на середине кольца (rInner..rOuter), отрицательные ближе к центру
+  // T-axis range — округлённый с шагом 10
+  const tHigh = Math.ceil(Math.max(Math.abs(tMin), Math.abs(tMax)) / 10) * 10;
+  const tLow = -tHigh;
+  const tToR = (v) => rInner + ((v - tLow) / (tHigh - tLow)) * (rOuter - rInner);
+  const pToR = (v) => rInner + (v / pMax) * (rOuter - rInner);
+
+  // Угол: январь = -90° (вверх), по часовой стрелке
+  const ang = (i) => (-Math.PI / 2) + (i * Math.PI / 6);
+
+  // === Концентрические окружности и метки T (-20, -10, 0, 10, 20...)
+  ctx.font = '9px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let v = tLow; v <= tHigh; v += 10) {
+    const r = tToR(v);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = v === 0 ? '#bbb' : '#eee';
+    ctx.lineWidth = v === 0 ? 1.2 : 0.7;
+    ctx.stroke();
+    // подпись (на верху, между декабрём и январём)
+    ctx.fillStyle = COLOR_T;
+    const yLabel = cy - r;
+    ctx.fillText(`${v}°`, cx + 2, yLabel + 5);
+  }
+
+  // === Радиальные линии-разделители месяцев
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i) - Math.PI / 12; // граница между секторами
+    ctx.beginPath();
+    ctx.moveTo(cx + rInner * Math.cos(a), cy + rInner * Math.sin(a));
+    ctx.lineTo(cx + rOuter * Math.cos(a), cy + rOuter * Math.sin(a));
+    ctx.strokeStyle = '#eee';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  // === Осадки — секторные bars (заливка от центра)
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i);
+    const a0 = a - Math.PI / 12;
+    const a1 = a + Math.PI / 12;
+    const r = pToR(p[i]);
+    ctx.beginPath();
+    ctx.moveTo(cx + rInner * Math.cos(a0), cy + rInner * Math.sin(a0));
+    ctx.arc(cx, cy, rInner, a0, a1);
+    ctx.lineTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
+    ctx.arc(cx, cy, r, a1, a0, true);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(58, 134, 255, 0.45)';
+    ctx.fill();
+    ctx.strokeStyle = COLOR_P;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  // === Температура — замкнутый полигон по 12 точкам
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i);
+    const r = tToR(t[i]);
+    const x = cx + r * Math.cos(a);
+    const y = cy + r * Math.sin(a);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = COLOR_T;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // точки на полигоне
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i);
+    const r = tToR(t[i]);
+    ctx.beginPath();
+    ctx.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = COLOR_T;
+    ctx.fill();
+  }
+
+  // === Подписи месяцев по периметру
+  ctx.font = '600 12px -apple-system, system-ui, sans-serif';
+  ctx.fillStyle = '#222';
+  for (let i = 0; i < 12; i++) {
+    const a = ang(i);
+    const x = cx + (rOuter + 14) * Math.cos(a);
+    const y = cy + (rOuter + 14) * Math.sin(a);
+    ctx.fillText(months[i], x, y);
+  }
+
+  // === Подпись осадков в углу
+  ctx.font = '10px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR_P;
+  ctx.fillText(`P max ${pMax.toFixed(0)} мм`, 6, H - 6);
+  ctx.fillStyle = COLOR_T;
+  ctx.textAlign = 'right';
+  ctx.fillText(`T ${tLow}…${tHigh}°C`, W - 6, H - 6);
+}
+
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
   el.style.display = 'block';
@@ -960,6 +1074,9 @@ function showClimatograph(data, lat, lng) {
   Chart.defaults.color = '#222';
   Chart.defaults.borderColor = '#ccc';
   Chart.defaults.backgroundColor = '#fff';
+  // Круговой климатограф
+  const polarCanvas = document.getElementById('climatograph-polar');
+  if (polarCanvas) drawPolarClimatogram(polarCanvas, data.t_celsius, data.p_mm);
   const COLOR_T = '#e63946';
   const COLOR_P = '#3a86ff';
   // Подписи значений T над точками с цветным halo

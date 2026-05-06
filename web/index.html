@@ -50,6 +50,9 @@
       width: 420px; display: none;
       color-scheme: light !important;
     }
+    #climatograph .charts-row { display: flex; gap: 8px; align-items: flex-start; }
+    #climatograph .polar-wrap { flex-shrink: 0; }
+    #climatograph .polar-wrap .polar-title { font-size: 10px; color: #666; text-align: center; margin-bottom: 2px; }
     #climatograph,
     #climatograph * {
       color-scheme: light !important;
@@ -213,7 +216,13 @@
       <strong id="climatograph-title">Климатограф</strong>
       <span class="close" onclick="document.getElementById('climatograph').style.display='none'">×</span>
     </div>
-    <canvas id="climatograph-canvas" width="400" height="220"></canvas>
+    <div class="charts-row">
+      <canvas id="climatograph-canvas" width="400" height="220"></canvas>
+    </div>
+    <div class="polar-wrap">
+      <div class="polar-title">круговой климатограф (экспериментальный)</div>
+      <canvas id="climatograph-polar" width="400" height="280"></canvas>
+    </div>
     <div class="muted" id="climatograph-source"></div>
   </div>
 
