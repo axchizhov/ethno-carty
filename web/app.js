@@ -655,6 +655,7 @@ document.addEventListener('keydown', (e) => {
     });
     const cg = document.getElementById('climatograph');
     if (cg) cg.style.display = 'none';
+    highlightBiome(null);
     e.preventDefault();
     return;
   }
@@ -847,26 +848,8 @@ map.on('mouseenter', 'minerals', () => {
 });
 map.on('mouseleave', 'minerals', () => map.getCanvas().style.cursor = '');
 
-map.on('click', 'biomes-fill', (e) => {
-  if (!biomesVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
-  const biomeNum = parseInt(p.BIOME_NUM, 10);
-  const biomeRu = BIOME_LABELS[biomeNum] || p.BIOME_NAME || '?';
-  const html = `
-    <div class="popup-content">
-      <h3>${p.ECO_NAME || '(без названия)'} <span class="ds-badge ds-real" title="Академический источник">📖</span></h3>
-      <div class="meta"><strong>Биом ${biomeNum}</strong>: ${biomeRu}</div>
-      ${p.REALM ? `<div class="meta">Биогеогр. царство: ${p.REALM}</div>` : ''}
-      ${p.NNH_NAME ? `<div class="meta">Сохранность: ${p.NNH_NAME}</div>` : ''}
-      <div class="source">Источник: RESOLVE Ecoregions 2017 (Dinerstein et al.) на основе Olson 2001. CC-BY 4.0.</div>
-    </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-});
-map.on('mouseenter', 'biomes-fill', () => {
-  if (biomesVisible) map.getCanvas().style.cursor = 'help';
-});
-map.on('mouseleave', 'biomes-fill', () => map.getCanvas().style.cursor = '');
+// Биомы: попап убран. Информация показывается в климатографе по двойному клику
+// (включая регион, биом + ECO_NAME, рельеф, почву, био-индексы).
 
 map.on('click', 'osm-historic', (e) => {
   const f = e.features[0];
@@ -1353,11 +1336,21 @@ function drawPolarClimatogram(canvas, t, p, highlightMonth = -1) {
   ctx.fillText(`шкала T ${tLow}…${tHigh}°C • факт ${tThis}`, W - 6, H - 6);
 }
 
+function highlightBiome(ecoName) {
+  const filter = ecoName ? ['==', ['get', 'ECO_NAME'], ecoName]
+                         : ['==', ['get', 'ECO_NAME'], '__none__'];
+  for (const lid of ['biome-highlight-fill', 'biome-highlight-line']) {
+    if (map.getLayer(lid)) map.setFilter(lid, filter);
+  }
+}
+
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
   el.style.display = 'block';
   document.getElementById('climatograph-title').textContent =
     `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  // Подсветка экорегиона на карте.
+  highlightBiome(data.biome ? data.biome.eco_name : null);
   // Сводная панель: регион, биом, рельеф, почва, био-индексы (берём из
   // расширенного /climatograph endpoint).
   const fmt = (v, digits = 1, unit = '') => v == null ? '—' : `${(+v).toFixed(digits)}${unit}`;
@@ -1373,7 +1366,9 @@ function showClimatograph(data, lat, lng) {
       ${region ? `<div>📍 ${region}</div>` : ''}
       ${biome ? `<div>🌿 ${biomeRu}${biome.eco_name ? ` <span style="color:#888;">— ${biome.eco_name}</span>` : ''}</div>` : ''}
       <div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
-      ${data.soil_name ? `<div>🧱 почва: ${data.soil_name}</div>` : ''}
+      ${data.soil_name
+        ? `<div>🧱 почва: ${data.soil_name}</div>`
+        : (data.soil_code != null ? `<div>🧱 почва: WRB-код ${data.soil_code}</div>` : '')}
       <div>
         bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}
         ${data.gdd_10 != null ? ` · GDD<sub>10</sub> ${fmtInt(data.gdd_10)}` : ''}

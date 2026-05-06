@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 import rasterio
 import rasterio.windows
 import typer
@@ -33,6 +34,7 @@ from rasterio.windows import Window
 from pipelines.bbox import BBOX
 
 ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = ROOT / "data" / "raw" / "chelsa_trace"
 PROCESSED_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 
@@ -61,23 +63,44 @@ def _bp_to_slice(bp: int | None) -> int | None:
     return max(-200, min(19, slice_))
 
 
-def _vsi_url(key: str) -> str:
-    return f"/vsicurl/{BUCKET}/{key}"
-
-
 DOWNSAMPLE = 10  # 30 arc-sec × 10 → 5 arc-min, ~10 км на пиксель.
 # Для zoom 1-7 PMTiles этого достаточно; уменьшает файлы в ~100 раз
 # (с ~470 МБ до ~5 МБ кропированных).
 
 
-def _crop_remote(remote_url: str, dst: Path) -> bool:
-    """Открывает remote GeoTIFF через /vsicurl/, читает window по BBOX
-    сразу с downsample (out_shape), сохраняет локально.
-    """
+def _download_file(url: str, dst: Path) -> bool:
+    """Качает большой файл через httpx с прогрессом."""
+    if dst.exists() and dst.stat().st_size > 100_000_000:
+        return True
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with httpx.stream("GET", url, follow_redirects=True, timeout=900.0) as r:
+            r.raise_for_status()
+            total = int(r.headers.get("content-length", 0))
+            done = 0
+            with dst.open("wb") as f:
+                for chunk in r.iter_bytes(chunk_size=4 << 20):
+                    f.write(chunk)
+                    done += len(chunk)
+                    if total:
+                        pct = 100 * done / total
+                        typer.echo(f"\r    {pct:5.1f}% ({done / 1e6:.0f} МБ)", nl=False)
+            typer.echo("")
+        return True
+    except Exception as e:
+        typer.echo(f"\n  ⚠ {url}: {e}")
+        if dst.exists():
+            dst.unlink()
+        return False
+
+
+def _crop_local(src_path: Path, dst: Path) -> bool:
+    """Читает скачанный TIFF, кропит в BBOX с downsample×10, пишет локально."""
     if dst.exists():
         return True
     try:
-        with rasterio.open(remote_url) as src:
+        from rasterio.enums import Resampling
+        with rasterio.open(src_path) as src:
             win = rasterio.windows.from_bounds(
                 BBOX.west, BBOX.south, BBOX.east, BBOX.north,
                 transform=src.transform,
@@ -86,25 +109,19 @@ def _crop_remote(remote_url: str, dst: Path) -> bool:
             win = win.round_offsets(op="floor").round_lengths(op="ceil")
             new_h = max(int(win.height) // DOWNSAMPLE, 1)
             new_w = max(int(win.width)  // DOWNSAMPLE, 1)
-            # out_shape делает downsample при чтении (avg/nearest по resampling)
-            from rasterio.enums import Resampling
             data = src.read(
                 1, window=win, out_shape=(new_h, new_w),
                 resampling=Resampling.average,
             )
-            new_transform = src.window_transform(win) * src.window_transform(win).scale(
-                int(win.width) / new_w, int(win.height) / new_h
-            )
+            ow = int(win.width); oh = int(win.height)
+            base_t = src.window_transform(win)
+            new_transform = base_t * base_t.scale(ow / new_w, oh / new_h)
             profile = {
                 "driver": "GTiff",
-                "height": new_h,
-                "width": new_w,
-                "count": 1,
-                "dtype": data.dtype,
-                "crs": src.crs,
-                "transform": new_transform,
-                "compress": "DEFLATE",
-                "tiled": True,
+                "height": new_h, "width": new_w,
+                "count": 1, "dtype": data.dtype,
+                "crs": src.crs, "transform": new_transform,
+                "compress": "DEFLATE", "tiled": True,
                 "nodata": src.nodata,
             }
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -112,16 +129,32 @@ def _crop_remote(remote_url: str, dst: Path) -> bool:
                 out.write(data, 1)
         return True
     except Exception as e:
-        typer.echo(f"  ⚠ {remote_url}: {e}")
+        typer.echo(f"  ⚠ crop {src_path}: {e}")
         if dst.exists():
             dst.unlink()
         return False
 
 
+def _stream_one(key: str, dst: Path, raw_dir: Path) -> bool:
+    """Качает remote → crop → удаляет raw. Возвращает True при успехе."""
+    if dst.exists():
+        return True
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    raw = raw_dir / Path(key).name
+    url = f"{BUCKET}/{key}"
+    typer.echo(f"  ↓ {Path(key).name}")
+    if not _download_file(url, raw):
+        return False
+    ok = _crop_local(raw, dst)
+    raw.unlink(missing_ok=True)
+    return ok
+
+
 def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
-    """Качает все нужные файлы для одной эпохи."""
+    """Качает все нужные файлы для одной эпохи (download → crop → delete raw)."""
     out_dir = PROCESSED_DIR / era_id
     out_dir.mkdir(parents=True, exist_ok=True)
+    raw_dir = RAW_DIR / era_id
     typer.echo(f"==> {era_id}  (timestep {slice_})")
 
     n_ok = 0
@@ -129,64 +162,100 @@ def _process_era(era_id: str, slice_: int, bio_only: bool) -> int:
     for bio in BIO_VARS:
         key = f"bio/CHELSA_TraCE21k_{bio}_{slice_}_V1.0.tif"
         dst = out_dir / f"{bio}.tif"
-        if _crop_remote(_vsi_url(key), dst):
+        if _stream_one(key, dst, raw_dir):
             n_ok += 1
-            typer.echo(f"  ✓ {bio}.tif  ({dst.stat().st_size / 1e6:.1f} МБ)")
 
     if bio_only:
+        # Удалим пустую raw_dir
+        try:
+            raw_dir.rmdir()
+        except OSError:
+            pass
+        typer.echo(f"  • {era_id}: {n_ok}/{len(BIO_VARS)} bio")
         return n_ok
 
-    # tas (mean) = (tasmax + tasmin) / 2 — считается локально
-    # pr — 12 месяцев
-    import numpy as np
+    # pr — 12 месяцев (доступно напрямую)
     for m in MONTHS:
-        # pr
         key_pr = f"pr/CHELSA_TraCE21k_pr_{m}_{slice_}_V1.0.tif"
         dst_pr = out_dir / f"pr_{m:02d}.tif"
-        if _crop_remote(_vsi_url(key_pr), dst_pr):
+        if _stream_one(key_pr, dst_pr, raw_dir):
             n_ok += 1
 
-        # tas mean: средняя из tasmax/tasmin
+    # tas (mean) = (tasmax + tasmin) / 2: качаем оба, считаем локально, удаляем raw
+    import numpy as np
+    for m in MONTHS:
         dst_tas = out_dir / f"tas_{m:02d}.tif"
         if dst_tas.exists():
             n_ok += 1
             continue
-        tasmax_url = _vsi_url(f"tasmax/CHELSA_TraCE21k_tasmax_{m}_{slice_}_V1.0.tif")
-        tasmin_url = _vsi_url(f"tasmin/CHELSA_TraCE21k_tasmin_{m}_{slice_}_V1.0.tif")
+        max_key = f"tasmax/CHELSA_TraCE21k_tasmax_{m}_{slice_}_V1.0.tif"
+        min_key = f"tasmin/CHELSA_TraCE21k_tasmin_{m}_{slice_}_V1.0.tif"
+        max_raw = raw_dir / Path(max_key).name
+        min_raw = raw_dir / Path(min_key).name
+        max_url = f"{BUCKET}/{max_key}"
+        min_url = f"{BUCKET}/{min_key}"
+        typer.echo(f"  ↓ tas_{m:02d}")
+        if not _download_file(max_url, max_raw) or not _download_file(min_url, min_raw):
+            max_raw.unlink(missing_ok=True)
+            min_raw.unlink(missing_ok=True)
+            continue
         try:
-            with rasterio.open(tasmax_url) as src_max:
+            with rasterio.open(max_raw) as src_max:
                 win = rasterio.windows.from_bounds(
                     BBOX.west, BBOX.south, BBOX.east, BBOX.north,
                     transform=src_max.transform,
                 )
                 win = win.intersection(Window(0, 0, src_max.width, src_max.height))
                 win = win.round_offsets(op="floor").round_lengths(op="ceil")
-                data_max = src_max.read(1, window=win).astype("float32")
-                ref = src_max
-                new_transform = src_max.window_transform(win)
-            with rasterio.open(tasmin_url) as src_min:
-                data_min = src_min.read(1, window=Window(
-                    int(win.col_off), int(win.row_off), int(win.width), int(win.height)
-                )).astype("float32")
+                new_h = max(int(win.height) // DOWNSAMPLE, 1)
+                new_w = max(int(win.width)  // DOWNSAMPLE, 1)
+                from rasterio.enums import Resampling
+                data_max = src_max.read(
+                    1, window=win, out_shape=(new_h, new_w),
+                    resampling=Resampling.average,
+                ).astype("float32")
+                ref_crs = src_max.crs
+                ref_nodata = src_max.nodata
+                ow = int(win.width); oh = int(win.height)
+                base_t = src_max.window_transform(win)
+                new_transform = base_t * base_t.scale(ow / new_w, oh / new_h)
+            with rasterio.open(min_raw) as src_min:
+                win2 = rasterio.windows.from_bounds(
+                    BBOX.west, BBOX.south, BBOX.east, BBOX.north,
+                    transform=src_min.transform,
+                )
+                win2 = win2.intersection(Window(0, 0, src_min.width, src_min.height))
+                win2 = win2.round_offsets(op="floor").round_lengths(op="ceil")
+                data_min = src_min.read(
+                    1, window=win2, out_shape=(new_h, new_w),
+                    resampling=Resampling.average,
+                ).astype("float32")
             tas_mean = (data_max + data_min) / 2.0
             profile = {
                 "driver": "GTiff",
-                "height": int(win.height),
-                "width": int(win.width),
+                "height": new_h,
+                "width": new_w,
                 "count": 1,
                 "dtype": "float32",
-                "crs": ref.crs,
+                "crs": ref_crs,
                 "transform": new_transform,
                 "compress": "DEFLATE",
                 "tiled": True,
-                "nodata": ref.nodata,
+                "nodata": ref_nodata,
             }
             with rasterio.open(dst_tas, "w", **profile) as out:
                 out.write(tas_mean, 1)
             n_ok += 1
         except Exception as e:
             typer.echo(f"  ⚠ tas_{m:02d}: {e}")
+        finally:
+            max_raw.unlink(missing_ok=True)
+            min_raw.unlink(missing_ok=True)
 
+    try:
+        raw_dir.rmdir()
+    except OSError:
+        pass
     typer.echo(f"  • {era_id}: {n_ok} файлов")
     return n_ok
 

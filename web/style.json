@@ -76,6 +76,29 @@
       }
     },
     {
+      "id": "biome-highlight-fill",
+      "type": "fill",
+      "source": "vectors",
+      "source-layer": "biomes",
+      "filter": ["==", ["get", "ECO_NAME"], "__none__"],
+      "paint": {
+        "fill-color": "#ffe48b",
+        "fill-opacity": 0.30
+      }
+    },
+    {
+      "id": "biome-highlight-line",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "biomes",
+      "filter": ["==", ["get", "ECO_NAME"], "__none__"],
+      "paint": {
+        "line-color": "#fdbf2c",
+        "line-width": 2.5,
+        "line-opacity": 0.95
+      }
+    },
+    {
       "id": "geography-marine",
       "type": "fill",
       "source": "vectors",
