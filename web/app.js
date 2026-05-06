@@ -2,6 +2,7 @@
 
 // Палитра по культуре. Если культура не в списке — серый.
 const CULTURE_COLORS = {
+  // эпоха Б
   east_slavs_rus:    { rgb: '31,120,180',  label: 'Древнерусское государство' },
   scandinavians:     { rgb: '255,190,11',  label: 'Скандинавы' },
   byzantines:        { rgb: '106,61,154',  label: 'Византия' },
@@ -17,6 +18,18 @@ const CULTURE_COLORS = {
   samanids:          { rgb: '231,41,138',  label: 'Саманиды' },
   turks_uigurs:      { rgb: '117,112,179', label: 'Тюрки Семиречья' },
   khwarezm:          { rgb: '56,108,176',  label: 'Хорезм' },
+  // эпоха muscovy (россия XV–XVII вв.)
+  muscovy:           { rgb: '31,120,180',  label: 'Московское царство' },
+  vkl_poland:        { rgb: '202,178,214', label: 'Речь Посполитая (ВКЛ)' },
+  crimean_khanate:   { rgb: '230,57,70',   label: 'Крымское ханство' },
+  kazan_khanate:     { rgb: '255,127,0',   label: 'Казанское ханство' },
+  astrakhan_khanate: { rgb: '255,140,50',  label: 'Астраханское ханство' },
+  sibirian_khanate:  { rgb: '180,90,30',   label: 'Сибирское ханство' },
+  nogai_horde:       { rgb: '251,154,153', label: 'Ногайская Орда' },
+  kalmyks:           { rgb: '227,119,194', label: 'Калмыцкое ханство' },
+  ottomans:          { rgb: '106,61,154',  label: 'Османская империя' },
+  sweden:            { rgb: '255,190,11',  label: 'Швеция' },
+  kazakh_juzes:      { rgb: '117,112,179', label: 'Казахские жузы' },
 };
 const FALLBACK_COLOR = { rgb: '136,136,136', label: '?' };
 
