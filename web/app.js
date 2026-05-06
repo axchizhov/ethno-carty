@@ -212,7 +212,9 @@ let currentChronology = 'russia';
 let chronologies = [];
 let eras = [];
 let regions = [];
-const enabledCultures = new Set(Object.keys(CULTURE_COLORS));
+// По умолчанию культурный слой выключен — пользователь открывает блок
+// «Народы и культуры эпохи» и нажимает «Все» / выбирает культуры явно.
+const enabledCultures = new Set();
 let aiPolygonsVisible = false;
 let nomadicVisible = false;
 let maritimeVisible = false;

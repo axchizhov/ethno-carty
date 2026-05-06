@@ -21,9 +21,24 @@
       font-size: 13px;
     }
     .panel h1 { font-size: 16px; margin: 0 0 8px; color: #f6f6f6; }
-    .panel h2.block-h { font-size: 12px; margin: 18px 0 2px; color: #f6c14b; text-transform: uppercase; letter-spacing: 0.6px;
-                         border-top: 1px solid #3a3a3a; padding-top: 12px; }
-    .panel h2.block-h:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+    /* Сворачиваемые блоки (details/summary) */
+    .panel details.block { margin: 0; padding: 0; border-top: 1px solid #3a3a3a; }
+    .panel details.block:first-of-type { border-top: none; }
+    .panel summary.block-h {
+      font-size: 12px; padding: 12px 0 6px; color: #f6c14b;
+      text-transform: uppercase; letter-spacing: 0.6px; font-weight: 700;
+      cursor: pointer; list-style: none; user-select: none;
+      position: relative; padding-left: 16px;
+    }
+    .panel summary.block-h::-webkit-details-marker { display: none; }
+    .panel summary.block-h::before {
+      content: "▼"; position: absolute; left: 0; top: 50%;
+      transform: translateY(-50%) rotate(0deg);
+      font-size: 9px; color: #f6c14b;
+      transition: transform 0.15s ease;
+    }
+    .panel details.block:not([open]) summary.block-h::before { transform: translateY(-50%) rotate(-90deg); }
+    .panel summary.block-h:hover { color: #ffd870; }
     .panel h2 { font-size: 13px; margin: 12px 0 4px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
     .panel h3 { font-size: 12px; margin: 10px 0 4px; color: #c8c8c8; text-transform: none; font-weight: 600; }
     .panel .block-intro { font-size: 11px; color: #888; margin: 0 0 6px; line-height: 1.4; font-style: italic; }
@@ -125,8 +140,9 @@
   <div class="panel">
     <h1>ethno-carty</h1>
 
-    <!-- ────────── БЛОК 1: Современная физическая основа ────────── -->
-    <h2 class="block-h">▼ Современная физическая основа</h2>
+    <!-- ────────── БЛОК 1: Современная природа и среда ────────── -->
+    <details class="block" open>
+    <summary class="block-h">Современная природа и среда</summary>
     <div class="muted block-intro">WorldClim, Natural Earth, RESOLVE, USGS, ISRIC, GMTED, HYDE — опорная физика, не зависит от исторического времени.</div>
 
     <h3>Климат</h3>
@@ -278,13 +294,18 @@
       <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
     </div>
 
-    <!-- ────────── БЛОК 2: Историческая физика ────────── -->
-    <h2 class="block-h">▼ Историческая физика</h2>
-    <div class="muted block-intro">Палеоклимат и палеобиомы. Независимая ось времени 21 kyr BP → 1990 CE. <em>В разработке (Фаза 2)</em>.</div>
+    </details>
 
-    <!-- ────────── БЛОК 3: Культурный оверлей ────────── -->
-    <h2 class="block-h">▼ Культурный оверлей <span class="muted" style="font-weight:normal;font-size:11px;">эпоха-зависимый</span></h2>
-    <div class="muted block-intro">Поселения, культуры, кочевые маршруты, морские пути. Привязаны к выбранной эпохе.</div>
+    <!-- ────────── БЛОК 2: Историческая природа (палео) ────────── -->
+    <details class="block" open>
+    <summary class="block-h">Историческая природа (палео)</summary>
+    <div class="muted block-intro">Палеоклимат и палеобиомы. Независимая ось времени 21 kyr BP → 1990 CE. <em>В разработке (Фаза 2)</em>.</div>
+    </details>
+
+    <!-- ────────── БЛОК 3: Народы и культуры эпохи ────────── -->
+    <details class="block">
+    <summary class="block-h">Народы и культуры эпохи</summary>
+    <div class="muted block-intro">Поселения, культуры, кочевые маршруты, морские пути. Привязаны к выбранной эпохе. По умолчанию выключено — выберите эпоху и нажмите «Все» в списке культур.</div>
 
     <h3>Хронология</h3>
     <select id="chronology-select"></select>
@@ -324,6 +345,7 @@
     <div class="help">
       Двойной клик в любой точке карты — климатограф T и осадков по 12 месяцам.
     </div>
+    </details>
   </div>
 
   <div id="climatograph">
