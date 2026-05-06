@@ -109,6 +109,44 @@ const CULTURE_COLORS = {
 };
 const FALLBACK_COLOR = { rgb: '136,136,136', label: '?' };
 
+// Палитры для colorbar — те же что в pipelines/build_pmtiles_raster.py LAYERS.
+// 10 stops каждая (matplotlib LinearSegmentedColormap, экспортированы вручную).
+const COLORMAPS = {
+  RdBu_r:  ['#053061','#2166ac','#4393c3','#92c5de','#d1e5f0','#f7f7f7','#fddbc7','#f4a582','#d6604d','#b2182b','#67001f'],
+  YlGnBu:  ['#ffffd9','#edf8b1','#c7e9b4','#7fcdbb','#41b6c4','#1d91c0','#225ea8','#253494','#081d58'],
+  viridis: ['#440154','#482878','#3e4989','#31688e','#26828e','#1f9e89','#35b779','#6ece58','#b5de2b','#fde725'],
+  magma:   ['#000004','#180f3d','#440f76','#721f81','#9e2f7f','#cd4071','#f1605d','#fd9668','#feca8d','#fcfdbf'],
+  inferno: ['#000004','#1b0c41','#4a0c6b','#781c6d','#a52c60','#cf4446','#ed6925','#fb9a06','#f7d13d','#fcffa4'],
+  BrBG:    ['#543005','#8c510a','#bf812d','#dfc27d','#f6e8c3','#f5f5f5','#c7eae5','#80cdc1','#35978f','#01665e','#003c30'],
+};
+
+// vmin/vmax/cmap/unit для каждого слоя (синхронно с pipelines/build_pmtiles_raster.py LAYERS).
+const LAYER_PALETTES = {
+  tavg_01:  { cmap: 'RdBu_r', vmin: -40, vmax: 30,   unit: '°C' },
+  tavg_07:  { cmap: 'RdBu_r', vmin: 0,   vmax: 40,   unit: '°C' },
+  prec_07:  { cmap: 'YlGnBu', vmin: 0,   vmax: 250,  unit: 'мм' },
+  bio_1:    { cmap: 'RdBu_r', vmin: -20, vmax: 30,   unit: '°C' },
+  bio_4:    { cmap: 'viridis',vmin: 0,   vmax: 1500, unit: '×100 °C' },
+  bio_5:    { cmap: 'RdBu_r', vmin: -10, vmax: 45,   unit: '°C' },
+  bio_6:    { cmap: 'RdBu_r', vmin: -50, vmax: 20,   unit: '°C' },
+  bio_7:    { cmap: 'viridis',vmin: 5,   vmax: 70,   unit: '°C' },
+  bio_8:    { cmap: 'RdBu_r', vmin: -30, vmax: 35,   unit: '°C' },
+  bio_9:    { cmap: 'RdBu_r', vmin: -30, vmax: 35,   unit: '°C' },
+  bio_10:   { cmap: 'RdBu_r', vmin: -10, vmax: 35,   unit: '°C' },
+  bio_11:   { cmap: 'RdBu_r', vmin: -50, vmax: 30,   unit: '°C' },
+  bio_12:   { cmap: 'YlGnBu', vmin: 0,   vmax: 3000, unit: 'мм' },
+  bio_13:   { cmap: 'YlGnBu', vmin: 0,   vmax: 700,  unit: 'мм' },
+  bio_14:   { cmap: 'YlGnBu', vmin: 0,   vmax: 100,  unit: 'мм' },
+  bio_15:   { cmap: 'magma',  vmin: 0,   vmax: 200,  unit: 'CV %' },
+  bio_16:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
+  bio_17:   { cmap: 'YlGnBu', vmin: 0,   vmax: 300,  unit: 'мм' },
+  bio_18:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
+  bio_19:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
+  gdd10:    { cmap: 'inferno',vmin: 0,   vmax: 6000, unit: '°C·сут' },
+  veg_days: { cmap: 'viridis',vmin: 0,   vmax: 365,  unit: 'дней' },
+  aridity:  { cmap: 'BrBG',   vmin: 0,   vmax: 2,    unit: 'P/PET' },
+};
+
 // Краткие пояснения для каждого климат-слоя (показываются под селектором).
 const LAYER_DESCRIPTIONS = {
   koppen:   'Классификация Кеппена-Гейгера, 31 класс. Объединяет температурный режим и осадки в типологию пригодности для растительности и хозяйства.',
@@ -561,6 +599,33 @@ document.addEventListener('keydown', (e) => {
 function updateLayerDesc() {
   const el = document.getElementById('layer-desc');
   if (el) el.textContent = LAYER_DESCRIPTIONS[currentLayer] || '';
+  updateColorbar();
+}
+
+function updateColorbar() {
+  const el = document.getElementById('layer-colorbar');
+  if (!el) return;
+  const p = LAYER_PALETTES[currentLayer];
+  if (!p) {
+    el.style.display = 'none';
+    return;
+  }
+  const stops = COLORMAPS[p.cmap] || ['#000', '#fff'];
+  const cssGradient = `linear-gradient(to right, ${stops.join(', ')})`;
+  const mid = (p.vmin + p.vmax) / 2;
+  // Форматирование числа: целое для больших, 1 знак для малых
+  const fmt = (v) => Math.abs(v) >= 100 ? Math.round(v).toString()
+                  : Math.abs(v) >= 10  ? v.toFixed(0)
+                  : v.toFixed(1);
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="colorbar-bar" style="background:${cssGradient}"></div>
+    <div class="colorbar-labels">
+      <span>${fmt(p.vmin)}</span>
+      <span>${fmt(mid)}</span>
+      <span>${fmt(p.vmax)} ${p.unit}</span>
+    </div>
+  `;
 }
 
 layerSelect.addEventListener('change', () => {
