@@ -76,10 +76,18 @@ uv run pytest
 
 - **Никогда не редактировать `catalog/chronologies.yaml` целиком через Write** — добавлять/менять эпохи через `Edit` поэпохно, чтобы не терять параллельные правки.
 - **Каталог поселений** (`catalog/settlements/<era>.csv`): обязательны хотя бы одно из `source_short` / `source_full` / `wikidata_qid`. Без источника точка не считается курированной.
+- **Поле `data_source`** обязательно в каждой записи каталога. Допустимые значения:
+  - `academic` — из академического источника (книга/статья), цитата в `source_short`/`source_full`.
+  - `wikidata` — из Wikidata SPARQL по QID, `wikidata_qid` обязателен.
+  - `osm` — из OpenStreetMap, `osm_id` обязателен.
+  - `natural_earth` — из NE.
+  - `ai_synthesized` — описание/атрибут составлен Claude, но координаты/даты — из источника. Дополнительно `description_source: ai_synthesized` если описание Claude.
+  - `ai_sketch` — AI-эскиз геометрии (полигоны культур, и т. д.). Обязателен `ai_warning`.
+  - `ai_sketch_from_sources` — AI-эскиз с цитатой источника. Обязателен `ai_warning`.
 - **AI-сгенерированные объекты** обязаны иметь `derivation` ∈ `{ai_sketch, ai_sketch_from_sources}` и `ai_warning` с явным текстом. В попапе на фронте предупреждение отображается жёлтой плашкой автоматически, если есть это поле.
 - **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
 - **bbox в pipeline'ах** — всегда брать из `pipelines.bbox.BBOX`, не хардкодить координаты в скриптах.
-- **Лимиты внешних API**: Wikidata SPARQL делит bbox на полосы по 22.5° по долготе с 1 сек паузой между запросами; OSM Overpass — 2D-сетка 20°×36° с fallback на 3 зеркала. Не уменьшать паузы.
+- **Лимиты внешних API**: Wikidata SPARQL делит bbox на 2D-сетку 18×4 (lon×lat) с 1.5 сек паузой; OSM Overpass — 2D-сетка 20°×36° с fallback на 3 зеркала. Не уменьшать паузы.
 
 ## Что нельзя без подтверждения
 
