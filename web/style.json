@@ -283,6 +283,26 @@
       }
     },
     {
+      "id": "geography-roads",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "geography",
+      "filter": ["==", ["get", "geo_type"], "road"],
+      "layout": { "visibility": "none", "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#9b6e3a",
+        "line-width": [
+          "interpolate", ["linear"], ["zoom"],
+          2, 0.3,
+          5, 0.7,
+          8, 1.4,
+          11, 2.4
+        ],
+        "line-opacity": 0.65,
+        "line-dasharray": [2, 2]
+      }
+    },
+    {
       "id": "geography-river-labels",
       "type": "symbol",
       "source": "vectors",
