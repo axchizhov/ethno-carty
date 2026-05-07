@@ -776,10 +776,10 @@
       "type": "circle",
       "source": "vectors",
       "source-layer": "minerals",
-      "minzoom": 3,
+      "minzoom": 2,
       "layout": { "visibility": "none" },
       "paint": {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.6, 6, 2.6, 9, 4.5],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 2.5, 5, 4.0, 8, 6.5, 10, 9],
         "circle-color": [
           "match", ["get", "category"],
           "ferrous",    "#525252",
@@ -789,8 +789,8 @@
           "#888"
         ],
         "circle-stroke-color": "#fff",
-        "circle-stroke-width": 0.5,
-        "circle-opacity": 0.75
+        "circle-stroke-width": 0.7,
+        "circle-opacity": 0.9
       }
     },
     {
