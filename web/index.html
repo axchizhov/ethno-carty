@@ -156,8 +156,8 @@
 
     <!-- ────────── БЛОК 1: Подложка карты + контекстные оверлеи ────────── -->
     <details class="block" open>
-    <summary class="block-h">Природа и среда</summary>
-    <div class="muted block-intro">Подложка (одна за раз: климат / палеоклимат / биомы / землепользование / этносы) + не-перекрывающие оверлеи.</div>
+    <summary class="block-h">Современная природа и среда</summary>
+    <div class="muted block-intro">Современный срез (климат / биомы / этносы) + не-перекрывающие оверлеи.</div>
 
     <h3>Подложка карты</h3>
     <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой; все пять — взаимоисключающие.</div>
@@ -179,32 +179,17 @@
           <button type="button" class="chip climate-chip" data-var="bio_1">bio1 ср.</button>
           <button type="button" class="chip climate-chip" data-var="tavg_01">T₁</button>
           <button type="button" class="chip climate-chip" data-var="tavg_07">T₇</button>
-          <button type="button" class="chip climate-chip" data-var="bio_5">bio5 max</button>
-          <button type="button" class="chip climate-chip" data-var="bio_6">bio6 min</button>
-          <button type="button" class="chip climate-chip" data-var="bio_7">bio7 разм.</button>
           <button type="button" class="chip climate-chip" data-var="bio_4">bio4 сез.</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">T кв.:</span>
-          <button type="button" class="chip climate-chip" data-var="bio_8">bio8</button>
-          <button type="button" class="chip climate-chip" data-var="bio_9">bio9</button>
-          <button type="button" class="chip climate-chip" data-var="bio_10">bio10</button>
-          <button type="button" class="chip climate-chip" data-var="bio_11">bio11</button>
+          <button type="button" class="chip climate-chip" data-var="bio_7">bio7 разм.</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">P:</span>
           <button type="button" class="chip climate-chip" data-var="bio_12">bio12 ∑</button>
           <button type="button" class="chip climate-chip" data-var="prec_07">P₇</button>
-          <button type="button" class="chip climate-chip" data-var="bio_13">bio13</button>
-          <button type="button" class="chip climate-chip" data-var="bio_14">bio14</button>
+          <button type="button" class="chip climate-chip" data-var="bio_13">bio13 max</button>
+          <button type="button" class="chip climate-chip" data-var="bio_14">bio14 min</button>
           <button type="button" class="chip climate-chip" data-var="bio_15">bio15 сез.</button>
         </div>
-        <div class="chip-row"><span class="chip-row-label">P кв.:</span>
-          <button type="button" class="chip climate-chip" data-var="bio_16">bio16</button>
-          <button type="button" class="chip climate-chip" data-var="bio_17">bio17</button>
-          <button type="button" class="chip climate-chip" data-var="bio_18">bio18</button>
-          <button type="button" class="chip climate-chip" data-var="bio_19">bio19</button>
-        </div>
         <div class="chip-row"><span class="chip-row-label">агро:</span>
-          <button type="button" class="chip climate-chip" data-var="gdd10">∑T акт.</button>
           <button type="button" class="chip climate-chip" data-var="veg_days">веген.</button>
           <button type="button" class="chip climate-chip" data-var="aridity">аридн.</button>
         </div>
@@ -252,28 +237,6 @@
       </div>
 
       <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="paleo">
-        <span>Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990)</span>
-      </label>
-      <div class="bg-sub" id="bg-sub-paleo" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">перем:</span>
-          <button type="button" class="chip paleo-chip" data-var="bio_1">bio1 — ср. T</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_4">bio4 — сез. T</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_12">bio12 — ∑P</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_15">bio15 — сез. P</button>
-        </div>
-        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
-        <input type="range" id="paleo-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
-        <datalist id="paleo-stops"></datalist>
-        <div id="paleo-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
-        <div id="paleo-data-status" class="muted" style="font-size:10px;margin-top:2px;"></div>
-        <label style="margin-top:6px;display:block;">
-          <input type="checkbox" id="paleo-sync-era" checked>
-          <span style="font-size:11px;">синхронизировать с эпохой</span>
-        </label>
-      </div>
-
-      <label class="bg-radio">
         <input type="radio" name="bg-layer" value="biomes">
         <span>Биомы (RESOLVE / WWF, 14 классов)</span>
       </label>
@@ -295,26 +258,6 @@
           <div class="koppen-row"><span class="sw" style="background:#e8c989"></span>13 Пустыни / ксерофиты</div>
           <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
         </div>
-      </div>
-
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="hyde">
-        <span>Землепользование (HYDE 3.3)</span>
-      </label>
-      <div class="bg-sub" id="bg-sub-hyde" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">перем:</span>
-          <button type="button" class="chip hyde-chip" data-var="popd">население</button>
-          <button type="button" class="chip hyde-chip" data-var="cropland">пашня</button>
-          <button type="button" class="chip hyde-chip" data-var="grazing">пастбища</button>
-        </div>
-        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
-        <input type="range" id="hyde-slider" min="0" max="8" value="8" step="1" style="width:100%;" list="hyde-stops">
-        <datalist id="hyde-stops"></datalist>
-        <div id="hyde-year-info" style="font-size:12px;margin-top:2px;color:#cfcfcf;"></div>
-        <label style="margin-top:6px;display:block;">
-          <input type="checkbox" id="hyde-sync-era" checked>
-          <span style="font-size:11px;">синхронизировать с эпохой</span>
-        </label>
       </div>
 
       <label class="bg-radio">
@@ -393,7 +336,56 @@
 
     </details>
 
-    <!-- ────────── БЛОК 2: Народы и культуры эпохи ────────── -->
+    <!-- ────────── БЛОК 2: Историческая динамика (палео + HYDE) ────────── -->
+    <details class="block">
+    <summary class="block-h">Историческая динамика</summary>
+    <div class="muted block-intro">Подложки с временем — независимая ось для каждой. Радио продолжает группу из блока выше: при выборе здесь — отключается там.</div>
+    <div class="bg-radios">
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="paleo">
+        <span>Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990)</span>
+      </label>
+      <div class="bg-sub" id="bg-sub-paleo" style="display:none">
+        <div class="chip-row"><span class="chip-row-label">перем:</span>
+          <button type="button" class="chip paleo-chip" data-var="bio_1">bio1 — ср. T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_4">bio4 — сез. T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_12">bio12 — ∑P</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_15">bio15 — сез. P</button>
+        </div>
+        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
+        <input type="range" id="paleo-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
+        <datalist id="paleo-stops"></datalist>
+        <div id="paleo-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
+        <div id="paleo-data-status" class="muted" style="font-size:10px;margin-top:2px;"></div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="paleo-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+      </div>
+
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="hyde">
+        <span>Землепользование (HYDE 3.3)</span>
+      </label>
+      <div class="bg-sub" id="bg-sub-hyde" style="display:none">
+        <div class="chip-row"><span class="chip-row-label">перем:</span>
+          <button type="button" class="chip hyde-chip" data-var="popd">население</button>
+          <button type="button" class="chip hyde-chip" data-var="cropland">пашня</button>
+          <button type="button" class="chip hyde-chip" data-var="grazing">пастбища</button>
+        </div>
+        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
+        <input type="range" id="hyde-slider" min="0" max="8" value="8" step="1" style="width:100%;" list="hyde-stops">
+        <datalist id="hyde-stops"></datalist>
+        <div id="hyde-year-info" style="font-size:12px;margin-top:2px;color:#cfcfcf;"></div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="hyde-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+      </div>
+    </div>
+    </details>
+
+    <!-- ────────── БЛОК 3: Народы и культуры эпохи ────────── -->
     <details class="block">
     <summary class="block-h">Народы и культуры эпохи</summary>
     <div class="muted block-intro">Поселения, культуры, кочевые маршруты, морские пути. Привязаны к выбранной эпохе. По умолчанию выключено — выберите эпоху и нажмите «Все» в списке культур.</div>

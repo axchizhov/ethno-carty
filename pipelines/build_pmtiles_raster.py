@@ -49,23 +49,12 @@ LAYERS = {
     # Bio (Hijmans)
     "bio_1":   {"cmap": "RdBu_r", "vmin": -20,   "vmax": 30,   "label": "среднегодовая T, °C"},
     "bio_4":   {"cmap": "viridis","vmin": 0,     "vmax": 1500, "label": "сезонность T"},
-    "bio_5":   {"cmap": "RdBu_r", "vmin": -10,   "vmax": 45,   "label": "T самого тёплого месяца, °C"},
-    "bio_6":   {"cmap": "RdBu_r", "vmin": -50,   "vmax": 20,   "label": "T самого холодного месяца, °C"},
     "bio_7":   {"cmap": "viridis","vmin": 5,     "vmax": 70,   "label": "годовой размах T, °C"},
-    "bio_8":   {"cmap": "RdBu_r", "vmin": -30,   "vmax": 35,   "label": "T влажного квартала, °C"},
-    "bio_9":   {"cmap": "RdBu_r", "vmin": -30,   "vmax": 35,   "label": "T сухого квартала, °C"},
-    "bio_10":  {"cmap": "RdBu_r", "vmin": -10,   "vmax": 35,   "label": "T тёплого квартала, °C"},
-    "bio_11":  {"cmap": "RdBu_r", "vmin": -50,   "vmax": 30,   "label": "T холодного квартала, °C"},
     "bio_12":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 3000, "label": "годовые осадки, мм"},
     "bio_13":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 700,  "label": "осадки влажного месяца, мм"},
     "bio_14":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 100,  "label": "осадки сухого месяца, мм"},
     "bio_15":  {"cmap": "magma",  "vmin": 0,     "vmax": 200,  "label": "сезонность осадков"},
-    "bio_16":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 1500, "label": "осадки влажного квартала, мм"},
-    "bio_17":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 300,  "label": "осадки сухого квартала, мм"},
-    "bio_18":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 1500, "label": "осадки тёплого квартала, мм"},
-    "bio_19":  {"cmap": "YlGnBu", "vmin": 0,     "vmax": 1500, "label": "осадки холодного квартала, мм"},
     # Сельхоз
-    "gdd10":   {"cmap": "inferno","vmin": 0,     "vmax": 6000, "label": "∑T акт., GDD>10°C"},
     "veg_days":{"cmap": "viridis","vmin": 0,     "vmax": 365,  "label": "длина вегетационного периода, дней"},
     "aridity": {"cmap": "BrBG",   "vmin": 0,     "vmax": 2,    "label": "индекс аридности P/PET"},
     # Рельеф (GMTED2010 30 arc-sec)
