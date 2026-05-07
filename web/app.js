@@ -2044,13 +2044,21 @@ function attachCtxRowTooltips(ctxBox) {
     if (!desc) { tooltip.style.display = 'none'; return; }
     tooltip.textContent = desc;
     tooltip.style.display = 'block';
-    // Позиционируем слева от строки, чтобы не перекрывать таблицу.
+    // Позиционируем слева от климатограф-панели, не от строки —
+    // даёт стабильный отступ независимо от длины контента.
     const r = row.getBoundingClientRect();
-    const tw = 320;
-    let left = r.left - tw - 12;
-    if (left < 8) left = r.right + 12;  // если слева не влезает — справа
+    const cgRect = document.getElementById('climatograph').getBoundingClientRect();
+    const tw = tooltip.offsetWidth || 320;
+    const th = tooltip.offsetHeight || 100;
+    const gap = 16;
+    let left = cgRect.left - tw - gap;
+    if (left < 8) left = cgRect.right + gap;
+    // Привязка по вертикали к строке, но обрезать в пределах окна.
+    let top = r.top + window.scrollY;
+    const maxTop = window.innerHeight - th - 8;
+    if (top > maxTop) top = Math.max(8, maxTop);
     tooltip.style.left = left + 'px';
-    tooltip.style.top = (r.top + window.scrollY) + 'px';
+    tooltip.style.top = top + 'px';
   };
   ctxBox.onmouseleave = () => { tooltip.style.display = 'none'; };
 }
