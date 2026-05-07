@@ -207,7 +207,8 @@ map.keyboard.disable();
 
 // 3. Состояние UI
 let currentEra = 'kievan_rus';   // в russia-хронологии
-let currentLayer = 'none';
+let currentLayer = 'bio_1';      // активная переменная для bgLayer ∈ {climate, paleo}
+let bgLayer = 'none';            // none | climate | paleo | biomes | hyde | ethnic
 let currentChronology = 'russia';
 let chronologies = [];
 let eras = [];
@@ -221,17 +222,26 @@ let geographyVisible = true;
 let geographyClickable = false;
 let bordersVisible = false;
 let osmHistoricVisible = false;
-let biomesVisible = false;
 let mineralsVisible = false;
-let ethnicGroupsVisible = false;
 let murdockVisible = false;
 let glottologVisible = false;
-let hydeVisible = false;
-let paleoMode = false;
 let paleoSyncEra = true;
 let paleoYearCe = 1990;
 let timeAxis = [];  // загружается с /time_axis
 let hydeVar = 'popd';
+// Переменные, валидные для палео-подложки (есть pmtiles в bio_*_paleo_<year>.pmtiles).
+const PALEO_VARS = new Set(['bio_1', 'bio_4', 'bio_12', 'bio_15']);
+// Все климатические переменные — порядок задаёт навигацию ↑↓ по чипам.
+const CLIMATE_VARS = [
+  'koppen',
+  'bio_1', 'tavg_01', 'tavg_07', 'bio_5', 'bio_6', 'bio_7', 'bio_4',
+  'bio_8', 'bio_9', 'bio_10', 'bio_11',
+  'bio_12', 'prec_07', 'bio_13', 'bio_14', 'bio_15',
+  'bio_16', 'bio_17', 'bio_18', 'bio_19',
+  'gdd10', 'veg_days', 'aridity',
+  'elevation', 'slope',
+  'soiltype',
+];
 
 // HYDE 3.3 годы и формат имён файлов: hyde_<var>_<label>.pmtiles
 const HYDE_YEARS = [
@@ -268,7 +278,7 @@ function applyHydeLayer() {
   const sourceId = 'hyde-source';
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
-  if (!hydeVisible) return;
+  if (bgLayer !== 'hyde') return;
   const yr = nearestHydeYear();
   const pmtilesName = `hyde_${hydeVar}_${yr.label}.pmtiles`;
   const yrInfo = document.getElementById('hyde-year-info');
@@ -339,7 +349,6 @@ const MARITIME_LABELS = {
 const eraSelect = document.getElementById('era-select');
 const chronologySelect = document.getElementById('chronology-select');
 const chronologyDesc = document.getElementById('chronology-desc');
-const layerSelect = document.getElementById('layer-select');
 const eraDesc = document.getElementById('era-desc');
 const eraDates = document.getElementById('era-dates');
 const cultureList = document.getElementById('culture-list');
@@ -350,13 +359,9 @@ const showGeography = document.getElementById('show-geography');
 const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
-const showBiomes = document.getElementById('show-biomes');
 const showMinerals = document.getElementById('show-minerals');
-const showEthnicGroups = document.getElementById('show-ethnic-groups');
 const showMurdock = document.getElementById('show-murdock');
 const showGlottolog = document.getElementById('show-glottolog');
-const showHyde = document.getElementById('show-hyde');
-const hydeVarSelect = document.getElementById('hyde-var');
 
 // 4. Загрузка хронологий и эпох с бэкенда
 async function loadChronologies() {
@@ -668,33 +673,27 @@ function setAllCultures(enabled) {
 document.getElementById('cultures-all').addEventListener('click', () => setAllCultures(true));
 document.getElementById('cultures-none').addEventListener('click', () => setAllCultures(false));
 
-// 8. Климатический слой
+// 8. Климатический слой (climate / paleo подложки).
 async function applyClimateLayer() {
   const layerId = 'climate-overlay';
   const sourceId = 'climate-source';
   const status = document.getElementById('layer-status');
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
-  if (currentLayer === 'none') {
-    status.textContent = 'климатический слой отключён';
-    status.className = 'layer-status';
+  if (bgLayer !== 'climate' && bgLayer !== 'paleo') {
+    if (status) { status.style.display = 'none'; }
     return;
   }
+  if (status) status.style.display = 'block';
   status.textContent = 'проверяю слой…';
   status.className = 'layer-status checking';
-  // Палео-режим: если включён и слой среди bio_1/bio_4/bio_12/bio_15,
-  // ищем <layer>_paleo_<year_ce>.pmtiles. Иначе fallback на современный.
+  // Палео-подложка: ищем <var>_paleo_<year_ce>.pmtiles. Иначе fallback на современный.
   let pmtilesName = `${currentLayer}.pmtiles`;
-  let paleoLabel = '';
-  if (paleoMode && paleoYearCe !== 1990 &&
-      ['bio_1', 'bio_4', 'bio_12', 'bio_15'].includes(currentLayer)) {
+  if (bgLayer === 'paleo' && paleoYearCe !== 1990 && PALEO_VARS.has(currentLayer)) {
     const paleoCandidate = `${currentLayer}_paleo_${paleoYearCe}.pmtiles`;
     try {
       const rp = await fetch(`/pmtiles/${paleoCandidate}`, { method: 'HEAD' });
-      if (rp.ok) {
-        pmtilesName = paleoCandidate;
-        paleoLabel = ` (палео ${paleoYearCe})`;
-      }
+      if (rp.ok) pmtilesName = paleoCandidate;
     } catch {}
   }
   try {
@@ -724,12 +723,51 @@ async function applyClimateLayer() {
   }
 }
 
+// Применить bgLayer (radio-выбор подложки). Скрывает все, показывает один.
+function applyBgLayer() {
+  // 1. Скрыть/показать sub-блоки
+  for (const sub of document.querySelectorAll('.bg-sub')) {
+    sub.style.display = 'none';
+  }
+  const activeSub = document.getElementById(`bg-sub-${bgLayer}`);
+  if (activeSub) activeSub.style.display = 'block';
+
+  // 2. Векторные fill (биомы / GeoEPR) — visibility
+  if (map.getLayer('biomes-fill')) {
+    map.setLayoutProperty('biomes-fill', 'visibility',
+      bgLayer === 'biomes' ? 'visible' : 'none');
+  }
+  if (map.getLayer('ethnic-groups-fill')) {
+    map.setLayoutProperty('ethnic-groups-fill', 'visibility',
+      bgLayer === 'ethnic' ? 'visible' : 'none');
+  }
+
+  // 3. Растровые подложки — applyClimateLayer и applyHydeLayer сами знают bgLayer.
+  applyClimateLayer();
+  applyHydeLayer();
+
+  // 4. Активные чипы
+  updateChipActive();
+}
+
+function updateChipActive() {
+  document.querySelectorAll('.climate-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'climate' && b.dataset.var === currentLayer);
+  });
+  document.querySelectorAll('.paleo-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'paleo' && b.dataset.var === currentLayer);
+  });
+  document.querySelectorAll('.hyde-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'hyde' && b.dataset.var === hydeVar);
+  });
+}
+
 eraSelect.addEventListener('change', () => {
   currentEra = eraSelect.value;
   updateEraDesc();
   applyFilters();
-  if (hydeVisible) applyHydeLayer();
-  if (paleoMode && paleoSyncEra) {
+  if (bgLayer === 'hyde') applyHydeLayer();
+  if (bgLayer === 'paleo' && paleoSyncEra) {
     const idx = paleoNearestForEra();
     if (idx != null) {
       const slider = document.getElementById('paleo-slider');
@@ -739,24 +777,9 @@ eraSelect.addEventListener('change', () => {
   }
 });
 
-// Палео-режим UI
-const paleoModeCb = document.getElementById('paleo-mode');
-const paleoControls = document.getElementById('paleo-controls');
+// Палео-слайдер (живёт внутри bg-sub-paleo).
 const paleoSlider = document.getElementById('paleo-slider');
 const paleoSyncCb = document.getElementById('paleo-sync-era');
-
-paleoModeCb?.addEventListener('change', () => {
-  paleoMode = paleoModeCb.checked;
-  if (paleoControls) paleoControls.style.display = paleoMode ? 'block' : 'none';
-  if (paleoMode && paleoSyncEra) {
-    const idx = paleoNearestForEra();
-    if (idx != null && paleoSlider) {
-      paleoSlider.value = String(idx);
-      updatePaleoYearLabel();
-    }
-  }
-  applyClimateLayer();
-});
 paleoSlider?.addEventListener('input', () => {
   // Когда пользователь вручную двигает слайдер — отключаем sync.
   if (paleoSyncCb && paleoSyncCb.checked) {
@@ -797,13 +820,8 @@ chronologySelect.addEventListener('change', () => {
 
 // Клавиатурные шорткаты:
 //   ←/→ — эпохи
-//   ↑/↓ — климатический слой (с пропуском optgroup-меток)
+//   ↑/↓ — климатическая переменная в чипах (только когда bgLayer='climate')
 //   Esc — сброс выбора и попапов
-function climateLayerOptions() {
-  // Возвращает плоский список <option> из layer-select (с любого уровня optgroup).
-  return Array.from(layerSelect.querySelectorAll('option'));
-}
-
 document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
@@ -836,24 +854,25 @@ document.addEventListener('keydown', (e) => {
     eraSelect.value = currentEra;
     updateEraDesc();
     applyFilters();
-    if (hydeVisible) applyHydeLayer();
+    if (bgLayer === 'hyde') applyHydeLayer();
     e.preventDefault();
     return;
   }
 
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    const opts = climateLayerOptions();
-    if (!opts.length) return;
-    const idx = opts.findIndex(o => o.value === currentLayer);
+    if (bgLayer !== 'climate') return;
+    const idx = CLIMATE_VARS.indexOf(currentLayer);
     if (idx < 0) return;
-    const next = e.key === 'ArrowUp' ? Math.max(0, idx - 1) : Math.min(opts.length - 1, idx + 1);
+    const next = e.key === 'ArrowUp'
+      ? Math.max(0, idx - 1)
+      : Math.min(CLIMATE_VARS.length - 1, idx + 1);
     if (next === idx) return;
-    currentLayer = opts[next].value;
-    layerSelect.value = currentLayer;
+    currentLayer = CLIMATE_VARS[next];
     document.getElementById('koppen-legend').style.display =
       currentLayer === 'koppen' ? 'block' : 'none';
     updateLayerDesc();
     applyClimateLayer();
+    updateChipActive();
     e.preventDefault();
     return;
   }
@@ -867,7 +886,7 @@ function updateLayerDesc() {
 function updateColorbar() {
   const el = document.getElementById('layer-colorbar');
   if (!el) return;
-  if (currentLayer === 'none') {
+  if (bgLayer !== 'climate' && bgLayer !== 'paleo') {
     el.style.display = 'none';
     return;
   }
@@ -894,13 +913,71 @@ function updateColorbar() {
   `;
 }
 
-layerSelect.addEventListener('change', () => {
-  currentLayer = layerSelect.value;
-  document.getElementById('koppen-legend').style.display =
-    currentLayer === 'koppen' ? 'block' : 'none';
-  updateLayerDesc();
-  applyClimateLayer();
+// Radio-переключатель «Подложка» — основной контрол fill-слоёв.
+document.querySelectorAll('input[name="bg-layer"]').forEach(r => {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    bgLayer = r.value;
+    // Если переключаемся на палео и текущая переменная не палео — сброс на bio_1.
+    if (bgLayer === 'paleo' && !PALEO_VARS.has(currentLayer)) {
+      currentLayer = 'bio_1';
+    }
+    // Если на климат и переменная не валидна (теоретически невозможно) — bio_1.
+    if (bgLayer === 'climate' && !CLIMATE_VARS.includes(currentLayer)) {
+      currentLayer = 'bio_1';
+    }
+    // Sync палео слайдера с эпохой при первом включении палео-режима.
+    if (bgLayer === 'paleo' && paleoSyncEra) {
+      const idx = paleoNearestForEra();
+      if (idx != null && paleoSlider) {
+        paleoSlider.value = String(idx);
+        updatePaleoYearLabel();
+      }
+    }
+    document.getElementById('koppen-legend').style.display =
+      (bgLayer === 'climate' && currentLayer === 'koppen') ? 'block' : 'none';
+    updateLayerDesc();
+    applyBgLayer();
+  });
 });
+
+// Чип-кнопки для климат / палео / hyde переменных.
+document.querySelectorAll('.climate-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    bgLayer = 'climate';
+    document.querySelector('input[name="bg-layer"][value="climate"]').checked = true;
+    currentLayer = btn.dataset.var;
+    document.getElementById('koppen-legend').style.display =
+      currentLayer === 'koppen' ? 'block' : 'none';
+    updateLayerDesc();
+    applyBgLayer();
+  });
+});
+document.querySelectorAll('.paleo-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    bgLayer = 'paleo';
+    document.querySelector('input[name="bg-layer"][value="paleo"]').checked = true;
+    currentLayer = btn.dataset.var;
+    if (paleoSyncEra) {
+      const idx = paleoNearestForEra();
+      if (idx != null && paleoSlider) {
+        paleoSlider.value = String(idx);
+        updatePaleoYearLabel();
+      }
+    }
+    updateLayerDesc();
+    applyBgLayer();
+  });
+});
+document.querySelectorAll('.hyde-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    bgLayer = 'hyde';
+    document.querySelector('input[name="bg-layer"][value="hyde"]').checked = true;
+    hydeVar = btn.dataset.var;
+    applyBgLayer();
+  });
+});
+
 showAiPolygons.addEventListener('change', () => {
   aiPolygonsVisible = showAiPolygons.checked;
   applyFilters();
@@ -934,15 +1011,6 @@ showOsmHistoric.addEventListener('change', () => {
   }
 });
 
-showBiomes.addEventListener('change', () => {
-  biomesVisible = showBiomes.checked;
-  if (map.getLayer('biomes-fill')) {
-    map.setLayoutProperty('biomes-fill', 'visibility', biomesVisible ? 'visible' : 'none');
-  }
-  const legend = document.getElementById('biomes-legend');
-  if (legend) legend.style.display = biomesVisible ? 'block' : 'none';
-});
-
 // Описания 14 классов биомов Olson 2001 (через RESOLVE Ecoregions 2017).
 const BIOME_LABELS = {
   1:  'Тропические/субтропические влажные широколистные леса',
@@ -970,21 +1038,6 @@ showMinerals.addEventListener('change', () => {
   }
   const legend = document.getElementById('minerals-legend');
   if (legend) legend.style.display = mineralsVisible ? 'block' : 'none';
-});
-
-showHyde.addEventListener('change', () => {
-  hydeVisible = showHyde.checked;
-  document.getElementById('hyde-controls').style.display = hydeVisible ? 'block' : 'none';
-  applyHydeLayer();
-});
-
-showEthnicGroups.addEventListener('change', () => {
-  ethnicGroupsVisible = showEthnicGroups.checked;
-  if (map.getLayer('ethnic-groups-fill')) {
-    map.setLayoutProperty('ethnic-groups-fill', 'visibility', ethnicGroupsVisible ? 'visible' : 'none');
-  }
-  const legend = document.getElementById('ethnic-legend');
-  if (legend) legend.style.display = ethnicGroupsVisible ? 'block' : 'none';
 });
 
 showMurdock.addEventListener('change', () => {
@@ -1049,7 +1102,7 @@ map.on('mouseenter', 'murdock', () => {
 map.on('mouseleave', 'murdock', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'ethnic-groups-fill', (e) => {
-  if (!ethnicGroupsVisible) return;
+  if (bgLayer !== 'ethnic') return;
   const f = e.features[0];
   const p = f.properties || {};
   const html = `
@@ -1064,14 +1117,9 @@ map.on('click', 'ethnic-groups-fill', (e) => {
   new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
 });
 map.on('mouseenter', 'ethnic-groups-fill', () => {
-  if (ethnicGroupsVisible) map.getCanvas().style.cursor = 'help';
+  if (bgLayer === 'ethnic') map.getCanvas().style.cursor = 'help';
 });
 map.on('mouseleave', 'ethnic-groups-fill', () => map.getCanvas().style.cursor = '');
-
-hydeVarSelect.addEventListener('change', () => {
-  hydeVar = hydeVarSelect.value;
-  applyHydeLayer();
-});
 
 const MINERAL_LABELS = {
   ferrous:    'чёрные металлы',
@@ -1414,7 +1462,7 @@ map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
   try {
-    const yearParam = (paleoMode && paleoYearCe !== 1990) ? `&year_ce=${paleoYearCe}` : '';
+    const yearParam = (bgLayer === 'paleo' && paleoYearCe !== 1990) ? `&year_ce=${paleoYearCe}` : '';
     const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}${yearParam}`);
     if (!r.ok) {
       alert('Климатограф недоступен (сервер вернул ' + r.status + ').');
@@ -1899,10 +1947,9 @@ map.on('load', async () => {
   buildCultureList();
   addHeatmapLayers();
   applyFilters();
-  // По умолчанию климат-слой выключен — чистая подложка для разведки.
-  layerSelect.value = 'none';
-  currentLayer = 'none';
+  // По умолчанию подложка выключена — чистая карта для разведки.
+  bgLayer = 'none';
+  document.querySelector('input[name="bg-layer"][value="none"]').checked = true;
   document.getElementById('koppen-legend').style.display = 'none';
-  updateLayerDesc();
-  applyClimateLayer();
+  applyBgLayer();
 });
