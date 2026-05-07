@@ -1633,7 +1633,7 @@ function showClimatograph(data, lat, lng) {
     ctxBox.innerHTML = `
       ${region ? `<div>📍 ${region}</div>` : ''}
       ${biome ? `<div>🌿 ${biomeRu}</div>` : ''}
-      ${biome && biome.eco_name ? `<div style="color:#888;padding-left:18px;">${biome.eco_name}</div>` : ''}
+      ${biome && biome.eco_name ? `<div>🌳 ${biome.eco_name}</div>` : ''}
       ${data.elevation_m != null ? `<div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря</div>` : ''}
       ${data.slope_deg != null ? `<div>📐 склон ${fmt(data.slope_deg)}°</div>` : ''}
       ${data.soil_name
