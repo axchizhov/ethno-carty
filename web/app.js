@@ -2006,9 +2006,11 @@ function allLayersRows(data, lat) {
     firstSection = false;
     for (const r of sec.rows) {
       const isActive = r.key === activeKey;
+      // Лёгкая горизонтальная линия между строками внутри группы.
+      const rowDivider = 'border-bottom:1px solid rgba(255,255,255,0.04);';
       const trStyle = isActive
-        ? 'background:rgba(246,193,75,0.18);box-shadow:inset 3px 0 0 #f6c14b;'
-        : '';
+        ? 'background:rgba(246,193,75,0.18);box-shadow:inset 3px 0 0 #f6c14b;' + rowDivider
+        : rowDivider;
       const lblColor = isActive ? '#f6c14b' : '#999';
       const valColor = isActive ? '#fff' : '#e6e6e6';
       const valWeight = isActive ? 600 : 400;
