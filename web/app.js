@@ -462,6 +462,7 @@ const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
 const showRoads = document.getElementById('show-roads');
+const showSatellite = document.getElementById('show-satellite');
 const showMinerals = document.getElementById('show-minerals');
 const showMurdock = document.getElementById('show-murdock');
 const showGlottolog = document.getElementById('show-glottolog');
@@ -1277,6 +1278,13 @@ showRoads?.addEventListener('change', () => {
   if (map.getLayer('geography-roads')) {
     map.setLayoutProperty('geography-roads', 'visibility',
       showRoads.checked ? 'visible' : 'none');
+  }
+});
+
+showSatellite?.addEventListener('change', () => {
+  if (map.getLayer('satellite')) {
+    map.setLayoutProperty('satellite', 'visibility',
+      showSatellite.checked ? 'visible' : 'none');
   }
 });
 
