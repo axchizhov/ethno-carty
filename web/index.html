@@ -56,8 +56,12 @@
     .bg-info { margin-top: 4px; }
     .bg-info:empty, .bg-info:not(:has(.bg-sub[style*="block"])) { margin-top: 0; }
     .bg-sub { padding: 6px 8px; border: 1px solid #3a3a3a; border-radius: 4px; background: rgba(255,255,255,0.02); }
-    .chip-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 2px 0; }
-    .chip-row-label { font-size: 10px; color: #888; min-width: 52px; flex-shrink: 0; }
+    .chip-row {
+      display: grid; grid-template-columns: 60px 1fr;
+      gap: 4px; align-items: start; margin: 2px 0;
+    }
+    .chip-row-label { font-size: 10px; color: #888; padding-top: 4px; }
+    .chip-cell { display: flex; flex-wrap: wrap; gap: 3px; }
     .chip {
       font-size: 11px; padding: 2px 6px; border-radius: 3px;
       background: #2c2c2c; color: #d0d0d0; border: 1px solid #555;
@@ -162,40 +166,39 @@
     <div class="muted block-intro">Современный срез (климат / биомы / этносы) + не-перекрывающие оверлеи.</div>
 
     <h3>Подложка карты</h3>
-    <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой за раз.</div>
     <div class="bg-info">
       <div class="bg-sub" id="bg-sub-climate">
-        <div class="chip-row"><span class="chip-row-label">выбор:</span>
+        <div class="chip-row"><span class="chip-row-label">выбор:</span><div class="chip-cell">
           <button type="button" class="chip category-chip" data-bg="none">нет</button>
           <button type="button" class="chip climate-chip" data-var="koppen">Кеппен</button>
           <button type="button" class="chip category-chip" data-bg="biomes">биомы</button>
           <button type="button" class="chip category-chip" data-bg="ethnic">этногруппы</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">T:</span>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">T:</span><div class="chip-cell">
           <button type="button" class="chip climate-chip" data-var="bio_1">средняя</button>
           <button type="button" class="chip climate-chip" data-var="tavg_01">январь</button>
           <button type="button" class="chip climate-chip" data-var="tavg_07">июль</button>
           <button type="button" class="chip climate-chip" data-var="bio_4">сезонность</button>
           <button type="button" class="chip climate-chip" data-var="bio_7">размах</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">P:</span>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">P:</span><div class="chip-cell">
           <button type="button" class="chip climate-chip" data-var="bio_12">за год</button>
           <button type="button" class="chip climate-chip" data-var="prec_07">июль</button>
           <button type="button" class="chip climate-chip" data-var="bio_13">пик дождей</button>
           <button type="button" class="chip climate-chip" data-var="bio_14">сухой мес.</button>
           <button type="button" class="chip climate-chip" data-var="bio_15">сезонность</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">агро:</span>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">агро:</span><div class="chip-cell">
           <button type="button" class="chip climate-chip" data-var="veg_days">вегет. период</button>
           <button type="button" class="chip climate-chip" data-var="aridity">аридность</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">рельеф:</span>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">рельеф:</span><div class="chip-cell">
           <button type="button" class="chip climate-chip" data-var="elevation">высота</button>
           <button type="button" class="chip climate-chip" data-var="slope">крутизна</button>
-        </div>
-        <div class="chip-row"><span class="chip-row-label">почва:</span>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">почва:</span><div class="chip-cell">
           <button type="button" class="chip climate-chip" data-var="soiltype">тип WRB</button>
-        </div>
+        </div></div>
         <div class="muted" style="margin-top:3px;font-size:11px;">↑ ↓ переключают переменную</div>
         <div id="layer-desc" class="muted" style="margin-top:4px;font-size:11px;line-height:1.3;"></div>
         <div id="layer-colorbar" class="colorbar" style="display:none;"></div>
@@ -334,12 +337,12 @@
     </div>
     <div class="bg-info">
       <div class="bg-sub" id="bg-sub-paleo" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">перем:</span>
-          <button type="button" class="chip paleo-chip" data-var="bio_1">bio1 — ср. T</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_4">bio4 — сез. T</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_12">bio12 — ∑P</button>
-          <button type="button" class="chip paleo-chip" data-var="bio_15">bio15 — сез. P</button>
-        </div>
+        <div class="chip-row"><span class="chip-row-label">перем:</span><div class="chip-cell">
+          <button type="button" class="chip paleo-chip" data-var="bio_1">средняя T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_4">сезонность T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_12">∑ осадков</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_15">сезонность P</button>
+        </div></div>
         <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
         <input type="range" id="paleo-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
         <datalist id="paleo-stops"></datalist>
@@ -351,11 +354,11 @@
         </label>
       </div>
       <div class="bg-sub" id="bg-sub-hyde" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">перем:</span>
+        <div class="chip-row"><span class="chip-row-label">перем:</span><div class="chip-cell">
           <button type="button" class="chip hyde-chip" data-var="popd">население</button>
           <button type="button" class="chip hyde-chip" data-var="cropland">пашня</button>
           <button type="button" class="chip hyde-chip" data-var="grazing">пастбища</button>
-        </div>
+        </div></div>
         <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
         <input type="range" id="hyde-slider" min="0" max="8" value="8" step="1" style="width:100%;" list="hyde-stops">
         <datalist id="hyde-stops"></datalist>
