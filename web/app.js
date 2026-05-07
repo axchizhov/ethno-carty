@@ -1965,28 +1965,30 @@ function allLayersRows(data, lat) {
     }
   }
   const sections = [
-    { title: 'климат', rows: [
-      { key: 'climate:koppen',     label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
-      { key: 'climate:bio_1',      label: 'ср. T за год',  value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
-      { key: 'climate:tavg_01',    label: 'T января',      value: t.length ? fmt(t[0], 1, ' °C') : null },
-      { key: 'climate:tavg_07',    label: 'T июля',        value: t.length ? fmt(t[6], 1, ' °C') : null },
-      { key: 'climate:bio_7',      label: 'размах T',      value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
-      { key: 'climate:bio_12',     label: '∑ осадков',     value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
-      { key: 'climate:prec_07',    label: 'P июля',        value: p.length ? fmtInt(p[6], ' мм') : null },
-      { key: 'climate:bio_13',     label: 'пик дождей',    value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
-      { key: 'climate:bio_14',     label: 'сухой мес.',    value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
-      { key: 'climate:bio_15',     label: 'сезонность P',  value: pCV != null ? fmtInt(pCV, ' %') : null },
-      { key: 'climate:veg_days',   label: 'вегет. период', value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
-      { key: 'climate:aridity',    label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
-    ]},
     { title: 'биом', rows: [
-      { key: 'biomes',             label: 'тип',           value: biomeRu },
-      { key: 'biomes',             label: 'экорегион',     value: biome ? biome.eco_name : null },
+      { key: 'biomes',             icon: '🌿', label: 'тип',           value: biomeRu },
+      { key: 'biomes',             icon: '🌳', label: 'экорегион',     value: biome ? biome.eco_name : null },
+    ]},
+    { title: 'температура', rows: [
+      { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
+      { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
+      { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',        value: t.length ? fmt(t[0], 1, ' °C') : null },
+      { key: 'climate:tavg_07',    icon: '☀',  label: 'июль',          value: t.length ? fmt(t[6], 1, ' °C') : null },
+      { key: 'climate:bio_7',      icon: '↕',  label: 'размах',        value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
+      { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период', value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
+    ]},
+    { title: 'осадки', rows: [
+      { key: 'climate:bio_12',     icon: '💧', label: '∑ за год',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
+      { key: 'climate:prec_07',    icon: '🌧', label: 'июль',          value: p.length ? fmtInt(p[6], ' мм') : null },
+      { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',    value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
+      { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',    value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
+      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность',     value: pCV != null ? fmtInt(pCV, ' %') : null },
+      { key: 'climate:aridity',    icon: '💨', label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
     ]},
     { title: 'рельеф · почва', rows: [
-      { key: 'climate:elevation',  label: 'высота',        value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
-      { key: 'climate:slope',      label: 'крутизна',      value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
-      { key: 'climate:soiltype',   label: 'тип',           value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
+      { key: 'climate:elevation',  icon: '⛰',  label: 'высота',        value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
+      { key: 'climate:slope',      icon: '📐', label: 'крутизна',      value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
+      { key: 'climate:soiltype',   icon: '🧱', label: 'почва',         value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
     ]},
   ];
   // Активный ключ
@@ -1996,8 +1998,12 @@ function allLayersRows(data, lat) {
     : null;
 
   let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+  let firstSection = true;
   for (const sec of sections) {
-    html += `<tr><th colspan="2" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:6px 0 1px;font-weight:600;">${sec.title}</th></tr>`;
+    // Заголовок группы. Линия-разделитель сверху для всех, кроме первого.
+    const headerBorder = firstSection ? '' : 'border-top:1px solid #3a3a3a;';
+    html += `<tr><th colspan="3" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:8px 0 2px;font-weight:600;${headerBorder}">${sec.title}</th></tr>`;
+    firstSection = false;
     for (const r of sec.rows) {
       const isActive = r.key === activeKey;
       const trStyle = isActive
@@ -2008,8 +2014,9 @@ function allLayersRows(data, lat) {
       const valWeight = isActive ? 600 : 400;
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
       html += `<tr style="${trStyle}">` +
-              `<td style="padding:1px 6px 1px 8px;color:${lblColor};white-space:nowrap;">${r.label}</td>` +
-              `<td style="padding:1px 4px;color:${valColor};font-weight:${valWeight};">${valText}</td>` +
+              `<td style="padding:2px 4px 2px 8px;width:18px;text-align:center;opacity:0.85;">${r.icon || ''}</td>` +
+              `<td style="padding:2px 6px 2px 0;color:${lblColor};white-space:nowrap;">${r.label}</td>` +
+              `<td style="padding:2px 4px;color:${valColor};font-weight:${valWeight};">${valText}</td>` +
               `</tr>`;
     }
   }
