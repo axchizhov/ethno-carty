@@ -696,16 +696,31 @@ async function applyClimateLayer() {
   }
   status.textContent = 'проверяю слой…';
   status.className = 'layer-status checking';
+  // Палео-режим: если включён и слой среди bio_1/bio_4/bio_12/bio_15,
+  // ищем <layer>_paleo_<year_ce>.pmtiles. Иначе fallback на современный.
+  let pmtilesName = `${currentLayer}.pmtiles`;
+  let paleoLabel = '';
+  if (paleoMode && paleoYearCe !== 1990 &&
+      ['bio_1', 'bio_4', 'bio_12', 'bio_15'].includes(currentLayer)) {
+    const paleoCandidate = `${currentLayer}_paleo_${paleoYearCe}.pmtiles`;
+    try {
+      const rp = await fetch(`/pmtiles/${paleoCandidate}`, { method: 'HEAD' });
+      if (rp.ok) {
+        pmtilesName = paleoCandidate;
+        paleoLabel = ` (палео ${paleoYearCe})`;
+      }
+    } catch {}
+  }
   try {
-    const r = await fetch(`/pmtiles/${currentLayer}.pmtiles`, { method: 'HEAD' });
+    const r = await fetch(`/pmtiles/${pmtilesName}`, { method: 'HEAD' });
     if (!r.ok) {
-      status.textContent = `⚠ ${currentLayer}.pmtiles ещё не построен — запустите pipelines/download_worldclim + build_pmtiles_raster`;
+      status.textContent = `⚠ ${pmtilesName} ещё не построен`;
       status.className = 'layer-status missing';
       return;
     }
     map.addSource(sourceId, {
       type: 'raster',
-      url: `pmtiles:///pmtiles/${currentLayer}.pmtiles`,
+      url: `pmtiles:///pmtiles/${pmtilesName}`,
       tileSize: 256,
     });
     const beforeLayer = map.getLayer('ai-polygon-fill') ? 'ai-polygon-fill' : 'settlements';
@@ -754,6 +769,7 @@ paleoModeCb?.addEventListener('change', () => {
       updatePaleoYearLabel();
     }
   }
+  applyClimateLayer();
 });
 paleoSlider?.addEventListener('input', () => {
   // Когда пользователь вручную двигает слайдер — отключаем sync.
@@ -762,6 +778,7 @@ paleoSlider?.addEventListener('input', () => {
     paleoSyncEra = false;
   }
   updatePaleoYearLabel();
+  applyClimateLayer();
 });
 const strictDatingCb = document.getElementById('strict-dating');
 strictDatingCb?.addEventListener('change', () => {
