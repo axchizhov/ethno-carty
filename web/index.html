@@ -50,10 +50,12 @@
     }
     .panel .muted { color: #999; font-size: 12px; line-height: 1.4; }
     /* Радио-чипы для выбора подложки */
-    .bg-radios { margin-bottom: 6px; }
-    .bg-radio { display: block; margin: 5px 0; cursor: pointer; color: #d8d8d8; }
+    .bg-radios { margin-bottom: 4px; }
+    .bg-radio { display: block; margin: 4px 0; cursor: pointer; color: #d8d8d8; }
     .bg-radio input[type="radio"] { margin-right: 4px; vertical-align: middle; }
-    .bg-sub { margin: 4px 0 8px 22px; padding: 4px 0; border-left: 2px solid #3a3a3a; padding-left: 8px; }
+    .bg-info { margin-top: 4px; }
+    .bg-info:empty, .bg-info:not(:has(.bg-sub[style*="block"])) { margin-top: 0; }
+    .bg-sub { padding: 6px 8px; border: 1px solid #3a3a3a; border-radius: 4px; background: rgba(255,255,255,0.02); }
     .chip-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 2px 0; }
     .chip-row-label { font-size: 10px; color: #888; min-width: 52px; flex-shrink: 0; }
     .chip {
@@ -160,17 +162,26 @@
     <div class="muted block-intro">Современный срез (климат / биомы / этносы) + не-перекрывающие оверлеи.</div>
 
     <h3>Подложка карты</h3>
-    <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой; все пять — взаимоисключающие.</div>
+    <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой; все варианты — взаимоисключающие.</div>
     <div class="bg-radios">
       <label class="bg-radio">
         <input type="radio" name="bg-layer" value="none" checked>
         <span>нет</span>
       </label>
-
       <label class="bg-radio">
         <input type="radio" name="bg-layer" value="climate">
         <span>Климат (WorldClim, GMTED, ISRIC)</span>
       </label>
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="biomes">
+        <span>Биомы (RESOLVE / WWF, 14 классов)</span>
+      </label>
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="ethnic">
+        <span>Этнические группы (GeoEPR-2021)</span>
+      </label>
+    </div>
+    <div class="bg-info">
       <div class="bg-sub" id="bg-sub-climate" style="display:none">
         <div class="chip-row"><span class="chip-row-label">зоны:</span>
           <button type="button" class="chip climate-chip" data-var="koppen">Кеппен</button>
@@ -235,11 +246,6 @@
           <div class="koppen-row"><span class="sw" style="background:#686868"></span>EF ледяная пустыня</div>
         </div>
       </div>
-
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="biomes">
-        <span>Биомы (RESOLVE / WWF, 14 классов)</span>
-      </label>
       <div class="bg-sub" id="bg-sub-biomes" style="display:none">
         <div id="biomes-legend" class="koppen-legend">
           <div class="muted" style="margin-bottom:4px;">Биомы Olson 2001 (RESOLVE 2017):</div>
@@ -259,11 +265,6 @@
           <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
         </div>
       </div>
-
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="ethnic">
-        <span>Этнические группы (GeoEPR-2021)</span>
-      </label>
       <div class="bg-sub" id="bg-sub-ethnic" style="display:none">
         <div id="ethnic-legend" class="koppen-legend">
           <div class="muted" style="margin-bottom:4px;">Статус EPR:</div>
@@ -345,6 +346,12 @@
         <input type="radio" name="bg-layer" value="paleo">
         <span>Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990)</span>
       </label>
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="hyde">
+        <span>Землепользование (HYDE 3.3)</span>
+      </label>
+    </div>
+    <div class="bg-info">
       <div class="bg-sub" id="bg-sub-paleo" style="display:none">
         <div class="chip-row"><span class="chip-row-label">перем:</span>
           <button type="button" class="chip paleo-chip" data-var="bio_1">bio1 — ср. T</button>
@@ -362,11 +369,6 @@
           <span style="font-size:11px;">синхронизировать с эпохой</span>
         </label>
       </div>
-
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="hyde">
-        <span>Землепользование (HYDE 3.3)</span>
-      </label>
       <div class="bg-sub" id="bg-sub-hyde" style="display:none">
         <div class="chip-row"><span class="chip-row-label">перем:</span>
           <button type="button" class="chip hyde-chip" data-var="popd">население</button>
