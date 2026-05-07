@@ -146,10 +146,21 @@
     }
     .maplibregl-ctrl-group button {
       background-color: #2a2a2a !important;
-      filter: invert(1);
+      /* SVG-иконки MapLibre тёмные на белом — brightness(0) делает их чёрными,
+         invert(1) — белыми. Чистый белый на тёмной подложке. */
+      filter: brightness(0) invert(1);
     }
     .maplibregl-ctrl-group button:hover {
       background-color: #3a3a3a !important;
+    }
+    .maplibregl-ctrl-group button:focus,
+    .maplibregl-ctrl-group button:focus-visible {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    /* Компас — обычно подсвечивается оранжевым кольцом фокуса; убираем. */
+    .maplibregl-ctrl-compass:focus {
+      outline: none !important;
     }
     .maplibregl-ctrl-attrib { background: rgba(0,0,0,0.55) !important; color: #aaa !important; }
     .maplibregl-ctrl-attrib a { color: #9bcfff !important; }

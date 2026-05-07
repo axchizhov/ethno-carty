@@ -1842,15 +1842,37 @@ function highlightBiome(ecoName) {
 // Кеппен-Гейгер классификация в точке (порт _classify_koppen из build_koppen.py).
 // Принимает 12 значений T (°C) и P (мм) и широту; возвращает {code, label}.
 const KOPPEN_TABLE = {
-  1: 'Af', 2: 'Am', 3: 'Aw', 4: 'As',
-  5: 'BWh', 6: 'BWk', 7: 'BSh', 8: 'BSk',
-  9: 'Csa', 10: 'Csb', 11: 'Csc',
-  12: 'Cwa', 13: 'Cwb', 14: 'Cwc',
-  15: 'Cfa', 16: 'Cfb', 17: 'Cfc',
-  18: 'Dsa', 19: 'Dsb', 20: 'Dsc', 21: 'Dsd',
-  22: 'Dwa', 23: 'Dwb', 24: 'Dwc', 25: 'Dwd',
-  26: 'Dfa', 27: 'Dfb', 28: 'Dfc', 29: 'Dfd',
-  30: 'ET', 31: 'EF',
+  1:  { code: 'Af',  ru: 'влажный тропический' },
+  2:  { code: 'Am',  ru: 'муссонный' },
+  3:  { code: 'Aw',  ru: 'саванна (сух. зима)' },
+  4:  { code: 'As',  ru: 'саванна (сух. лето)' },
+  5:  { code: 'BWh', ru: 'жаркая пустыня' },
+  6:  { code: 'BWk', ru: 'холодная пустыня' },
+  7:  { code: 'BSh', ru: 'жаркая степь' },
+  8:  { code: 'BSk', ru: 'холодная степь' },
+  9:  { code: 'Csa', ru: 'средиземн., жаркое лето' },
+  10: { code: 'Csb', ru: 'средиземн., прохл. лето' },
+  11: { code: 'Csc', ru: 'средиземн., холод. лето' },
+  12: { code: 'Cwa', ru: 'субтроп. сух. зима, жарк. лето' },
+  13: { code: 'Cwb', ru: 'субтроп. сух. зима, прохл. лето' },
+  14: { code: 'Cwc', ru: 'субтроп. сух. зима, холод. лето' },
+  15: { code: 'Cfa', ru: 'влажный субтропический' },
+  16: { code: 'Cfb', ru: 'океанический' },
+  17: { code: 'Cfc', ru: 'субполярный океанический' },
+  18: { code: 'Dsa', ru: 'конт. сух. лето, жарк.' },
+  19: { code: 'Dsb', ru: 'конт. сух. лето, прохл.' },
+  20: { code: 'Dsc', ru: 'конт. сух. лето, холод.' },
+  21: { code: 'Dsd', ru: 'конт. сух. лето, оч. холод.' },
+  22: { code: 'Dwa', ru: 'конт. сух. зима, жарк. лето' },
+  23: { code: 'Dwb', ru: 'конт. сух. зима, прохл. лето' },
+  24: { code: 'Dwc', ru: 'субарктич., сух. зима' },
+  25: { code: 'Dwd', ru: 'субарктич., оч. холод. зима' },
+  26: { code: 'Dfa', ru: 'конт. влажн., жарк. лето' },
+  27: { code: 'Dfb', ru: 'конт. влажн., прохл. лето' },
+  28: { code: 'Dfc', ru: 'субарктический' },
+  29: { code: 'Dfd', ru: 'субарктич., оч. холод. зима' },
+  30: { code: 'ET',  ru: 'тундра' },
+  31: { code: 'EF',  ru: 'ледяная пустыня' },
 };
 function classifyKoppen(t, p, lat) {
   if (!t || !p || t.length !== 12 || p.length !== 12) return null;
@@ -1919,10 +1941,12 @@ function classifyKoppen(t, p, lat) {
   }
   // E (полярный)
   else if (tMax < 10) code = tMax >= 0 ? 30 : 31;
-  return code ? { code, label: KOPPEN_TABLE[code] } : null;
+  return code ? KOPPEN_TABLE[code] : null;
 }
 
-// Все строки сводки слоёв в точке. Активная подложка выделяется жёлтым.
+// Сводка значений в точке: компактная двухколоночная таблица с группами.
+// Активная подложка выделяется жёлтым; null значения показываются прочерком,
+// чтобы строки не исчезали при переключении (панель не «прыгает»).
 function allLayersRows(data, lat) {
   const fmt = (v, d = 1, u = '') => v == null ? '—' : `${(+v).toFixed(d)}${u}`;
   const fmtInt = (v, u = '') => v == null ? '—' : `${Math.round(+v)}${u}`;
@@ -1940,45 +1964,57 @@ function allLayersRows(data, lat) {
       pCV = 100 * std / mean;
     }
   }
-  // {key: 'climate:bio_1' | 'biomes' | 'ethnic' | 'hyde', icon, label, value}.
-  const rows = [
-    { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',         value: koppen ? koppen.label : null },
-    { key: 'biomes',             icon: '🌿', label: 'биом',           value: biomeRu },
-    { key: 'biomes:eco',         icon: '🌳', label: 'экорегион',      value: biome ? biome.eco_name : null },
-    { key: 'climate:bio_1',      icon: '🌡', label: 'ср. T за год',   value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
-    { key: 'climate:tavg_01',    icon: '❄️', label: 'T января',       value: t.length ? fmt(t[0], 1, ' °C') : null },
-    { key: 'climate:tavg_07',    icon: '☀️', label: 'T июля',         value: t.length ? fmt(t[6], 1, ' °C') : null },
-    { key: 'climate:bio_7',      icon: '↕',  label: 'размах T',       value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
-    { key: 'climate:bio_12',     icon: '💧', label: '∑ осадков',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
-    { key: 'climate:prec_07',    icon: '🌧', label: 'P июля',         value: p.length ? fmtInt(p[6], ' мм') : null },
-    { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',     value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
-    { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',     value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
-    { key: 'climate:bio_15',     icon: '〰',  label: 'сезонность P',   value: pCV != null ? fmtInt(pCV, ' %') : null },
-    { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период',  value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
-    { key: 'climate:aridity',    icon: '💨', label: 'аридность P/PET', value: data.aridity != null ? fmt(data.aridity, 2) : null },
-    { key: 'climate:elevation',  icon: '⛰',  label: 'высота',         value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
-    { key: 'climate:slope',      icon: '📐', label: 'крутизна',       value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
-    { key: 'climate:soiltype',   icon: '🧱', label: 'почва',          value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
-    { key: 'ethnic',             icon: '👥', label: 'этногруппа',     value: '<span style="color:#888;">клик по ареалу</span>' },
-    { key: 'hyde',               icon: '📊', label: `HYDE ${hydeVar}`, value: '<span style="color:#888;">точечного значения нет</span>' },
+  const sections = [
+    { title: 'климат', rows: [
+      { key: 'climate:koppen',     label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
+      { key: 'climate:bio_1',      label: 'ср. T за год',  value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
+      { key: 'climate:tavg_01',    label: 'T января',      value: t.length ? fmt(t[0], 1, ' °C') : null },
+      { key: 'climate:tavg_07',    label: 'T июля',        value: t.length ? fmt(t[6], 1, ' °C') : null },
+      { key: 'climate:bio_7',      label: 'размах T',      value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
+      { key: 'climate:bio_12',     label: '∑ осадков',     value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
+      { key: 'climate:prec_07',    label: 'P июля',        value: p.length ? fmtInt(p[6], ' мм') : null },
+      { key: 'climate:bio_13',     label: 'пик дождей',    value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
+      { key: 'climate:bio_14',     label: 'сухой мес.',    value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
+      { key: 'climate:bio_15',     label: 'сезонность P',  value: pCV != null ? fmtInt(pCV, ' %') : null },
+      { key: 'climate:veg_days',   label: 'вегет. период', value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
+      { key: 'climate:aridity',    label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
+    ]},
+    { title: 'биом', rows: [
+      { key: 'biomes',             label: 'тип',           value: biomeRu },
+      { key: 'biomes',             label: 'экорегион',     value: biome ? biome.eco_name : null },
+    ]},
+    { title: 'рельеф · почва', rows: [
+      { key: 'climate:elevation',  label: 'высота',        value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
+      { key: 'climate:slope',      label: 'крутизна',      value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
+      { key: 'climate:soiltype',   label: 'тип',           value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
+    ]},
   ];
   // Активный ключ
   const activeKey =
     bgLayer === 'climate' || bgLayer === 'paleo' ? `climate:${currentLayer}`
     : bgLayer === 'biomes' ? 'biomes'
-    : bgLayer === 'ethnic' ? 'ethnic'
-    : bgLayer === 'hyde' ? 'hyde'
     : null;
-  return rows
-    .filter(r => r.value != null)
-    .map(r => {
-      const isActive = r.key === activeKey ||
-        (activeKey === 'biomes' && r.key === 'biomes:eco');
-      const style = isActive
-        ? 'background:rgba(246,193,75,0.18);border-left:3px solid #f6c14b;padding:2px 6px;margin:1px -2px;border-radius:3px;'
-        : 'padding:2px 6px;';
-      return `<div style="${style}">${r.icon} ${r.label}: <strong>${r.value}</strong></div>`;
-    }).join('');
+
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+  for (const sec of sections) {
+    html += `<tr><th colspan="2" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:6px 0 1px;font-weight:600;">${sec.title}</th></tr>`;
+    for (const r of sec.rows) {
+      const isActive = r.key === activeKey;
+      const trStyle = isActive
+        ? 'background:rgba(246,193,75,0.18);box-shadow:inset 3px 0 0 #f6c14b;'
+        : '';
+      const lblColor = isActive ? '#f6c14b' : '#999';
+      const valColor = isActive ? '#fff' : '#e6e6e6';
+      const valWeight = isActive ? 600 : 400;
+      const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
+      html += `<tr style="${trStyle}">` +
+              `<td style="padding:1px 6px 1px 8px;color:${lblColor};white-space:nowrap;">${r.label}</td>` +
+              `<td style="padding:1px 4px;color:${valColor};font-weight:${valWeight};">${valText}</td>` +
+              `</tr>`;
+    }
+  }
+  html += '</table>';
+  return html;
 }
 
 function showClimatograph(data, lat, lng) {
