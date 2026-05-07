@@ -170,43 +170,37 @@
       </label>
       <label class="bg-radio">
         <input type="radio" name="bg-layer" value="climate">
-        <span>Климат (WorldClim, GMTED, ISRIC)</span>
-      </label>
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="biomes">
-        <span>Биомы (RESOLVE / WWF, 14 классов)</span>
-      </label>
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="ethnic">
-        <span>Этнические группы (GeoEPR-2021)</span>
+        <span>Климат, биомы, этногруппы</span>
       </label>
     </div>
     <div class="bg-info">
       <div class="bg-sub" id="bg-sub-climate" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">зоны:</span>
+        <div class="chip-row"><span class="chip-row-label">категории:</span>
           <button type="button" class="chip climate-chip" data-var="koppen">Кеппен</button>
+          <button type="button" class="chip category-chip" data-bg="biomes">биомы</button>
+          <button type="button" class="chip category-chip" data-bg="ethnic">этногруппы</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">T:</span>
-          <button type="button" class="chip climate-chip" data-var="bio_1">bio1 ср.</button>
-          <button type="button" class="chip climate-chip" data-var="tavg_01">T₁</button>
-          <button type="button" class="chip climate-chip" data-var="tavg_07">T₇</button>
-          <button type="button" class="chip climate-chip" data-var="bio_4">bio4 сез.</button>
-          <button type="button" class="chip climate-chip" data-var="bio_7">bio7 разм.</button>
+          <button type="button" class="chip climate-chip" data-var="bio_1">средняя</button>
+          <button type="button" class="chip climate-chip" data-var="tavg_01">январь</button>
+          <button type="button" class="chip climate-chip" data-var="tavg_07">июль</button>
+          <button type="button" class="chip climate-chip" data-var="bio_4">сезонность</button>
+          <button type="button" class="chip climate-chip" data-var="bio_7">размах</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">P:</span>
-          <button type="button" class="chip climate-chip" data-var="bio_12">bio12 ∑</button>
-          <button type="button" class="chip climate-chip" data-var="prec_07">P₇</button>
-          <button type="button" class="chip climate-chip" data-var="bio_13">bio13 max</button>
-          <button type="button" class="chip climate-chip" data-var="bio_14">bio14 min</button>
-          <button type="button" class="chip climate-chip" data-var="bio_15">bio15 сез.</button>
+          <button type="button" class="chip climate-chip" data-var="bio_12">за год</button>
+          <button type="button" class="chip climate-chip" data-var="prec_07">июль</button>
+          <button type="button" class="chip climate-chip" data-var="bio_13">пик дождей</button>
+          <button type="button" class="chip climate-chip" data-var="bio_14">сухой мес.</button>
+          <button type="button" class="chip climate-chip" data-var="bio_15">сезонность</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">агро:</span>
-          <button type="button" class="chip climate-chip" data-var="veg_days">веген.</button>
-          <button type="button" class="chip climate-chip" data-var="aridity">аридн.</button>
+          <button type="button" class="chip climate-chip" data-var="veg_days">вегет. период</button>
+          <button type="button" class="chip climate-chip" data-var="aridity">аридность</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">рельеф:</span>
           <button type="button" class="chip climate-chip" data-var="elevation">высота</button>
-          <button type="button" class="chip climate-chip" data-var="slope">склон</button>
+          <button type="button" class="chip climate-chip" data-var="slope">крутизна</button>
         </div>
         <div class="chip-row"><span class="chip-row-label">почва:</span>
           <button type="button" class="chip climate-chip" data-var="soiltype">тип WRB</button>
@@ -245,9 +239,7 @@
           <div class="koppen-row"><span class="sw" style="background:#b2b2b2"></span>ET тундра</div>
           <div class="koppen-row"><span class="sw" style="background:#686868"></span>EF ледяная пустыня</div>
         </div>
-      </div>
-      <div class="bg-sub" id="bg-sub-biomes" style="display:none">
-        <div id="biomes-legend" class="koppen-legend">
+        <div id="biomes-legend" class="koppen-legend" style="display:none;">
           <div class="muted" style="margin-bottom:4px;">Биомы Olson 2001 (RESOLVE 2017):</div>
           <div class="koppen-row"><span class="sw" style="background:#0c8c1e"></span>1 Тропич. влажные широколиственные леса</div>
           <div class="koppen-row"><span class="sw" style="background:#7eb800"></span>2 Тропич. сухие широколиственные леса</div>
@@ -264,9 +256,7 @@
           <div class="koppen-row"><span class="sw" style="background:#e8c989"></span>13 Пустыни / ксерофиты</div>
           <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
         </div>
-      </div>
-      <div class="bg-sub" id="bg-sub-ethnic" style="display:none">
-        <div id="ethnic-legend" class="koppen-legend">
+        <div id="ethnic-legend" class="koppen-legend" style="display:none;">
           <div class="muted" style="margin-bottom:4px;">Статус EPR:</div>
           <div class="koppen-row"><span class="sw" style="background:#7d3c98"></span>monopoly — единолично контролирует</div>
           <div class="koppen-row"><span class="sw" style="background:#a569bd"></span>dominant — доминирующая</div>
