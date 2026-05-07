@@ -1839,6 +1839,77 @@ function highlightBiome(ecoName) {
   }
 }
 
+// Значение активной подложки в выбранной точке — первой строкой в правой панели.
+// Отрисовывает плашку с выделением; пустая строка, если нет активной подложки
+// или для подложки данных нет (HYDE-точка не считается на сервере).
+function activeLayerRow(data) {
+  const fmt = (v, d = 1, u = '') => v == null ? '—' : `${(+v).toFixed(d)}${u}`;
+  const fmtInt = (v, u = '') => v == null ? '—' : `${Math.round(+v)}${u}`;
+  let label = null, value = null;
+  if (bgLayer === 'climate' || bgLayer === 'paleo') {
+    const t = data.t_celsius || [], p = data.p_mm || [];
+    const labels = {
+      koppen: 'Кеппен (см. цвет на карте)',
+      bio_1: 'ср. T за год',
+      tavg_01: 'T января',
+      tavg_07: 'T июля',
+      bio_7: 'размах T',
+      bio_12: '∑ осадков',
+      prec_07: 'P июля',
+      bio_13: 'P пик дождей',
+      bio_14: 'P сухой мес.',
+      bio_15: 'сезонность P',
+      veg_days: 'вегет. период',
+      aridity: 'аридность P/PET',
+      elevation: 'высота',
+      slope: 'крутизна',
+      soiltype: 'тип почвы',
+    };
+    label = labels[currentLayer] || currentLayer;
+    if (currentLayer === 'koppen') value = '';  // нет точечного значения
+    else if (currentLayer === 'bio_1') value = fmt(data.bio_1, 1, ' °C');
+    else if (currentLayer === 'tavg_01') value = t.length ? fmt(t[0], 1, ' °C') : null;
+    else if (currentLayer === 'tavg_07') value = t.length ? fmt(t[6], 1, ' °C') : null;
+    else if (currentLayer === 'bio_7') value = t.length ? fmt(Math.max(...t.filter(x => x != null)) - Math.min(...t.filter(x => x != null)), 1, ' °C') : null;
+    else if (currentLayer === 'bio_12') value = fmtInt(data.bio_12, ' мм');
+    else if (currentLayer === 'prec_07') value = p.length ? fmtInt(p[6], ' мм') : null;
+    else if (currentLayer === 'bio_13') value = p.length ? fmtInt(Math.max(...p.filter(x => x != null)), ' мм') : null;
+    else if (currentLayer === 'bio_14') value = p.length ? fmtInt(Math.min(...p.filter(x => x != null)), ' мм') : null;
+    else if (currentLayer === 'bio_15') {
+      const valid = p.filter(x => x != null);
+      if (valid.length) {
+        const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
+        const std = Math.sqrt(valid.reduce((a, b) => a + (b - mean) ** 2, 0) / valid.length);
+        value = mean > 0 ? fmtInt(100 * std / mean, ' %') : '—';
+      }
+    }
+    else if (currentLayer === 'veg_days') value = fmtInt(data.veg_days, ' дн.');
+    else if (currentLayer === 'aridity') value = fmt(data.aridity, 2);
+    else if (currentLayer === 'elevation') value = fmtInt(data.elevation_m, ' м');
+    else if (currentLayer === 'slope') value = fmt(data.slope_deg, 1, ' °');
+    else if (currentLayer === 'soiltype') value = data.soil_name || (data.soil_code != null ? `WRB-код ${data.soil_code}` : null);
+  } else if (bgLayer === 'biomes') {
+    label = 'биом';
+    if (data.biome) {
+      const ruName = BIOME_LABELS[parseInt(data.biome.biome_num, 10)] || data.biome.biome_name || '?';
+      value = ruName;
+    }
+  } else if (bgLayer === 'ethnic') {
+    // Сервер не возвращает GeoEPR в /climatograph; точечное значение недоступно.
+    label = 'этногруппа';
+    value = '<span style="color:#aaa;">кликните по полигону на карте</span>';
+  } else if (bgLayer === 'hyde') {
+    label = `HYDE ${hydeVar} (${HYDE_YEARS[hydeYearIdx]?.label || ''})`;
+    value = '<span style="color:#aaa;">точечное значение недоступно</span>';
+  }
+  if (!label) return '';
+  const valueText = value == null ? '—' : value;
+  // Жёлтая плашка как акцент на «что выбрано в подложке».
+  return `<div style="background:rgba(246,193,75,0.14);border-left:3px solid #f6c14b;padding:3px 7px;margin:0 0 4px;border-radius:3px;">
+    <strong>🎯 ${label}:</strong> ${valueText}
+  </div>`;
+}
+
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
   el.style.display = 'block';
@@ -1853,8 +1924,11 @@ function showClimatograph(data, lat, lng) {
   if (ctxBox) {
     const biome = data.biome;
     const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
+    // Если есть активная подложка — её значение в точке выводим первой строкой.
+    const activeRow = activeLayerRow(data);
     // Каждый пункт на отдельной строке для быстрого сканирования.
     ctxBox.innerHTML = `
+      ${activeRow}
       ${biome ? `<div>🌿 ${biomeRu}</div>` : ''}
       ${biome && biome.eco_name ? `<div>🌳 ${biome.eco_name}</div>` : ''}
       ${data.elevation_m != null ? `<div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря</div>` : ''}
