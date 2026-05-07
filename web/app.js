@@ -513,6 +513,33 @@ function addHeatmapLayers() {
 }
 
 let strictDating = false;
+let overlapOpacity = true;
+
+// Доля пересечения интервала фичи с интервалом эпохи: 0 (нет общих точек)
+// до 1 (фича полностью внутри эпохи или эпоха внутри фичи).
+function overlapFractionExpr(eraStart, eraEnd) {
+  return ['let',
+    'os', ['max', ['to-number', ['get', 'date_start']], eraStart],
+    'oe', ['min', ['to-number', ['get', 'date_end']],   eraEnd],
+    'd',  ['max', ['-', ['to-number', ['get', 'date_end']], ['to-number', ['get', 'date_start']]], 1],
+    ['/', ['max', ['-', ['var', 'oe'], ['var', 'os']], 0], ['var', 'd']],
+  ];
+}
+
+function settlementOpacityExpr() {
+  if (!overlapOpacity) return 0.95;
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return 0.95;
+  // Точки с era_id-compat (era_b) — полная opacity (нет дат для оценки).
+  // Иначе — интерполяция: fraction 0 → 0.30, 1 → 0.95.
+  return ['case',
+    ['!', ['all', ['has', 'date_start'], ['has', 'date_end']]], 0.95,
+    ['interpolate', ['linear'], overlapFractionExpr(e.date_start, e.date_end),
+      0, 0.30,
+      1, 0.95,
+    ],
+  ];
+}
 
 function eraIntersectionFilter() {
   const e = eras.find(x => x.id === currentEra);
@@ -554,6 +581,10 @@ function applyFilters() {
   if (map.getLayer('settlements')) {
     map.setFilter('settlements', ['all', eraFilter, cultureSetFilter]);
     map.setFilter('settlements-labels', ['all', eraFilter, cultureSetFilter]);
+    // Прозрачность по доле пересечения с эпохой
+    try {
+      map.setPaintProperty('settlements', 'circle-opacity', settlementOpacityExpr());
+    } catch (e) { /* expression может не сработать на пустых данных */ }
     // Раскраска кружков по культуре
     map.setPaintProperty('settlements', 'circle-color',
       ['match', ['get', 'culture_id'],
@@ -735,6 +766,12 @@ paleoSlider?.addEventListener('input', () => {
 const strictDatingCb = document.getElementById('strict-dating');
 strictDatingCb?.addEventListener('change', () => {
   strictDating = strictDatingCb.checked;
+  applyFilters();
+});
+
+const overlapOpacityCb = document.getElementById('overlap-opacity');
+overlapOpacityCb?.addEventListener('change', () => {
+  overlapOpacity = overlapOpacityCb.checked;
   applyFilters();
 });
 
