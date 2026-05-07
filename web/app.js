@@ -1997,16 +1997,20 @@ function allLayersRows(data, lat) {
     : bgLayer === 'biomes' ? 'biomes'
     : null;
 
-  let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+  // table-layout:fixed + colgroup → колонки не двигаются при смене значений.
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;">';
+  html += '<colgroup>' +
+          '<col style="width:22px">' +     // иконка
+          '<col style="width:108px">' +    // лейбл (фикс. ширина)
+          '<col>' +                         // значение (остальное)
+          '</colgroup>';
   let firstSection = true;
   for (const sec of sections) {
-    // Заголовок группы. Линия-разделитель сверху для всех, кроме первого.
     const headerBorder = firstSection ? '' : 'border-top:1px solid #3a3a3a;';
     html += `<tr><th colspan="3" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:8px 0 2px;font-weight:600;${headerBorder}">${sec.title}</th></tr>`;
     firstSection = false;
     for (const r of sec.rows) {
       const isActive = r.key === activeKey;
-      // Лёгкая горизонтальная линия между строками внутри группы.
       const rowDivider = 'border-bottom:1px solid rgba(255,255,255,0.04);';
       const trStyle = isActive
         ? 'background:rgba(246,193,75,0.18);box-shadow:inset 3px 0 0 #f6c14b;' + rowDivider
@@ -2016,9 +2020,9 @@ function allLayersRows(data, lat) {
       const valWeight = isActive ? 600 : 400;
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
       html += `<tr style="${trStyle}">` +
-              `<td style="padding:2px 6px 2px 0;width:18px;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
-              `<td style="padding:2px 8px 2px 0;color:${lblColor};white-space:nowrap;text-align:left;">${r.label}</td>` +
-              `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;">${valText}</td>` +
+              `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
+              `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>` +
+              `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>` +
               `</tr>`;
     }
   }
