@@ -2019,7 +2019,7 @@ function allLayersRows(data, lat) {
       const valColor = isActive ? '#fff' : '#e6e6e6';
       const valWeight = isActive ? 600 : 400;
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
-      html += `<tr style="${trStyle}">` +
+      html += `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
               `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
               `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>` +
               `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>` +
@@ -2028,6 +2028,31 @@ function allLayersRows(data, lat) {
   }
   html += '</table>';
   return html;
+}
+
+// Вешает tooltip-описания на строки таблицы. data-key вида 'climate:bio_1' /
+// 'biomes' маппится в LAYER_DESCRIPTIONS (ключ после двоеточия для climate-vars).
+function attachCtxRowTooltips(ctxBox) {
+  const tooltip = document.getElementById('hover-tooltip');
+  if (!tooltip) return;
+  ctxBox.onmouseover = (e) => {
+    const row = e.target.closest('.ctx-row');
+    if (!row) return;
+    const key = row.dataset.key;
+    const lookupKey = key && key.includes(':') ? key.split(':')[1] : key;
+    const desc = LAYER_DESCRIPTIONS[lookupKey];
+    if (!desc) { tooltip.style.display = 'none'; return; }
+    tooltip.textContent = desc;
+    tooltip.style.display = 'block';
+    // Позиционируем слева от строки, чтобы не перекрывать таблицу.
+    const r = row.getBoundingClientRect();
+    const tw = 320;
+    let left = r.left - tw - 12;
+    if (left < 8) left = r.right + 12;  // если слева не влезает — справа
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = (r.top + window.scrollY) + 'px';
+  };
+  ctxBox.onmouseleave = () => { tooltip.style.display = 'none'; };
 }
 
 function showClimatograph(data, lat, lng) {
@@ -2045,6 +2070,7 @@ function showClimatograph(data, lat, lng) {
     // Список значений всех подложек в точке; активная выделена жёлтым.
     ctxBox.innerHTML = allLayersRows(data, lat) +
       `<div style="padding:2px 6px;color:#999;">📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>`;
+    attachCtxRowTooltips(ctxBox);
   }
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
