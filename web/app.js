@@ -1662,7 +1662,9 @@ function showClimatograph(data, lat, lng) {
   const tempLabels = {
     id: 'tempLabels',
     afterDatasetsDraw(chart) {
-      const ds = chart.data.datasets.find(d => d.yAxisID === 't');
+      // Найти именно «Температура», а не служебные T+σ / T−σ
+      // (которые тоже yAxisID === 't').
+      const ds = chart.data.datasets.find(d => d.label === 'Температура');
       if (!ds) return;
       const meta = chart.getDatasetMeta(chart.data.datasets.indexOf(ds));
       const c = chart.ctx;
@@ -1684,7 +1686,7 @@ function showClimatograph(data, lat, lng) {
   };
   climatographChart = new Chart(ctx, {
     data: {
-      labels: ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'],
+      labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
       datasets: [
         {
           type: 'bar',
