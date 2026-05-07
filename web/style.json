@@ -701,6 +701,70 @@
       }
     },
     {
+      "id": "wallace-realms-fill",
+      "type": "fill",
+      "source": "vectors",
+      "source-layer": "wallace_realms",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "fill-color": [
+          "match", ["get", "realm_code"],
+          "Palearctic",   "#4a90c2",
+          "Nearctic",     "#9cc94d",
+          "Afrotropic",   "#e8a23a",
+          "Indomalayan",  "#c14b6e",
+          "Indomalay",    "#c14b6e",
+          "Oceania",      "#3aa260",
+          "Oceanian",     "#3aa260",
+          "Australasia",  "#d57e6c",
+          "Australasian", "#d57e6c",
+          "Neotropic",    "#7eb800",
+          "Neotropical",  "#7eb800",
+          "Antarctica",   "#cfe5f0",
+          "Antarctic",    "#cfe5f0",
+          "#888"
+        ],
+        "fill-opacity": 0.30,
+        "fill-outline-color": "#222"
+      }
+    },
+    {
+      "id": "wallace-realms-line",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "wallace_realms",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "line-color": "#444",
+        "line-width": 1.2,
+        "line-opacity": 0.7
+      }
+    },
+    {
+      "id": "glottolog-families-fill",
+      "type": "fill",
+      "source": "vectors",
+      "source-layer": "glottolog_families",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "fill-color": "#8b73d4",
+        "fill-opacity": 0.20,
+        "fill-outline-color": "#5c4998"
+      }
+    },
+    {
+      "id": "glottolog-families-line",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "glottolog_families",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "line-color": "#7659c1",
+        "line-width": 1.2,
+        "line-opacity": 0.85
+      }
+    },
+    {
       "id": "murdock",
       "type": "circle",
       "source": "vectors",

@@ -32,6 +32,8 @@ BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 MINERALS_FILE = ROOT / "data" / "processed" / "minerals.geojson"
 GEOEPR_FILE = ROOT / "data" / "processed" / "geoepr.geojson"
 MURDOCK_FILE = ROOT / "data" / "processed" / "murdock.geojson"
+GLOTTOLOG_FILE = ROOT / "data" / "processed" / "glottolog_families.geojson"
+WALLACE_FILE = ROOT / "data" / "processed" / "wallace_realms.geojson"
 OSM_HISTORIC_FILE = ROOT / "catalog" / "raw" / "osm_historic.geojson"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 OSM_RELEVANT_TAGS = {"archaeological_site", "fort"}
@@ -177,7 +179,8 @@ def _era_id_from_filename(stem: str) -> str:
 def _run_tippecanoe(
     settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path, maritime_gj: Path,
     regions_gj: Path, geography_gj: Path, osm_gj: Path, biomes_gj: Path,
-    minerals_gj: Path, geoepr_gj: Path, murdock_gj: Path, out_pmtiles: Path
+    minerals_gj: Path, geoepr_gj: Path, murdock_gj: Path,
+    glottolog_gj: Path, wallace_gj: Path, out_pmtiles: Path
 ) -> None:
     if shutil.which("tippecanoe") is None:
         raise RuntimeError("tippecanoe не найден. Установи: brew install tippecanoe")
@@ -202,6 +205,8 @@ def _run_tippecanoe(
         "-L", json.dumps({"file": str(minerals_gj), "layer": "minerals"}),
         "-L", json.dumps({"file": str(geoepr_gj), "layer": "ethnic_groups"}),
         "-L", json.dumps({"file": str(murdock_gj), "layer": "murdock"}),
+        "-L", json.dumps({"file": str(glottolog_gj), "layer": "glottolog_families"}),
+        "-L", json.dumps({"file": str(wallace_gj), "layer": "wallace_realms"}),
     ]
     subprocess.run(cmd, check=True)
 
@@ -263,6 +268,20 @@ def main() -> None:
         else:
             mu_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
             n_mu = 0
+        gl_gj = tmp_path / "glottolog.geojson"
+        if GLOTTOLOG_FILE.exists():
+            shutil.copy(GLOTTOLOG_FILE, gl_gj)
+            n_gl = len(json.loads(GLOTTOLOG_FILE.read_text()).get("features", []))
+        else:
+            gl_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_gl = 0
+        wa_gj = tmp_path / "wallace.geojson"
+        if WALLACE_FILE.exists():
+            shutil.copy(WALLACE_FILE, wa_gj)
+            n_wa = len(json.loads(WALLACE_FILE.read_text()).get("features", []))
+        else:
+            wa_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_wa = 0
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")
         typer.echo(f"  • nomadic:      {n_n} объектов")
@@ -273,8 +292,10 @@ def main() -> None:
         typer.echo(f"  • minerals:     {n_mn} месторождений (USGS MRDS)")
         typer.echo(f"  • ethnic_groups:{n_ep} групп GeoEPR-2021 (CC-BY-NC)")
         typer.echo(f"  • murdock:      {n_mu} обществ Ethnographic Atlas 1967 (D-PLACE, CC0)")
+        typer.echo(f"  • glottolog:    {n_gl} полигонов языковых семей (Glottolog, CC-BY)")
+        typer.echo(f"  • wallace:      {n_wa} биогеогр. царств (Wallace/Olson 2001, CC-BY)")
         out = PMTILES_DIR / "vectors.pmtiles"
-        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, mn_gj, ep_gj, mu_gj, out)
+        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, mn_gj, ep_gj, mu_gj, gl_gj, wa_gj, out)
         typer.echo(f"  ✓ {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.2f} МБ)")
 
 
