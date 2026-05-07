@@ -2107,8 +2107,11 @@ function allLayersRows(data, lat) {
       ...(data.beyer && data.beyer.biome_code != null ? [{
         key: 'paleo_biomes',
         icon: '🍃',
-        label: `Beyer (${data.beyer.year_ce < 0 ? -data.beyer.year_ce + ' BCE' : data.beyer.year_ce + ' CE'})`,
-        value: BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`,
+        label: 'палео (Beyer)',
+        value: (BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`)
+               + (data.beyer.year_ce != null
+                   ? ` <span style="color:#888;font-weight:400;">(${data.beyer.year_ce < 0 ? -data.beyer.year_ce + ' BCE' : data.beyer.year_ce + ' CE'})</span>`
+                   : ''),
       }] : []),
     ]},
     { title: 'температура', rows: [
