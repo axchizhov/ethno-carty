@@ -247,12 +247,11 @@ def main() -> None:
     borders = _clip_to_bbox(_read_shp(folders["borders"], BORDER_FIELDS))
     countries = _clip_to_bbox(_read_shp(folders["countries"], COUNTRY_FIELDS))
 
-    # Современные дороги: только Major Highway (для контекстной ориентации
-    # на исторических картах, без шума региональных дорог).
+    # Современные дороги: Major Highway + Secondary Highway + Road
+    # (для контекстной ориентации). Track/Beltway/Ferry опускаем.
     roads_all = _read_shp(folders["roads"], ROAD_FIELDS)
-    roads = _clip_to_bbox(
-        roads_all[roads_all["type"].astype(str).str.contains("Major Highway", na=False)]
-    )
+    road_types = {"Major Highway", "Secondary Highway", "Road"}
+    roads = _clip_to_bbox(roads_all[roads_all["type"].astype(str).isin(road_types)])
 
     typer.echo(
         f"  rivers={len(rivers)}, lakes={len(lakes)}, cities={len(cities)}, "
