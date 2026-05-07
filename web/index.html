@@ -307,7 +307,14 @@
           <button type="button" class="chip hyde-chip" data-var="cropland">пашня</button>
           <button type="button" class="chip hyde-chip" data-var="grazing">пастбища</button>
         </div>
-        <div class="muted" id="hyde-year-info" style="font-size:11px;margin-top:3px;"></div>
+        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
+        <input type="range" id="hyde-slider" min="0" max="8" value="8" step="1" style="width:100%;" list="hyde-stops">
+        <datalist id="hyde-stops"></datalist>
+        <div id="hyde-year-info" style="font-size:12px;margin-top:2px;color:#cfcfcf;"></div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="hyde-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
       </div>
 
       <label class="bg-radio">

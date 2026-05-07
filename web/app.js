@@ -229,6 +229,8 @@ let paleoSyncEra = true;
 let paleoYearCe = 1990;
 let timeAxis = [];  // загружается с /time_axis
 let hydeVar = 'popd';
+let hydeYearIdx = 8;       // индекс в HYDE_YEARS (8 = 2000 CE по умолчанию)
+let hydeSyncEra = true;    // снимается, когда пользователь двигает слайдер вручную
 // Переменные, валидные для палео-подложки (есть pmtiles в bio_*_paleo_<year>.pmtiles).
 const PALEO_VARS = new Set(['bio_1', 'bio_4', 'bio_12', 'bio_15']);
 // Все климатические переменные — порядок задаёт навигацию ↑↓ по чипам.
@@ -256,15 +258,15 @@ const HYDE_YEARS = [
   { year: 2000,   label: '2000AD'  },
 ];
 
-function nearestHydeYear() {
+function nearestHydeIdx() {
   const e = eras.find(x => x.id === currentEra);
-  if (!e) return HYDE_YEARS[HYDE_YEARS.length - 1];
+  if (!e) return HYDE_YEARS.length - 1;
   const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
-  let best = HYDE_YEARS[0];
-  let bestDist = Math.abs(mid - best.year);
-  for (const y of HYDE_YEARS.slice(1)) {
-    const d = Math.abs(mid - y.year);
-    if (d < bestDist) { best = y; bestDist = d; }
+  let best = 0;
+  let bestDist = Math.abs(mid - HYDE_YEARS[0].year);
+  for (let i = 1; i < HYDE_YEARS.length; i++) {
+    const d = Math.abs(mid - HYDE_YEARS[i].year);
+    if (d < bestDist) { best = i; bestDist = d; }
   }
   return best;
 }
@@ -279,10 +281,11 @@ function applyHydeLayer() {
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
   if (bgLayer !== 'hyde') return;
-  const yr = nearestHydeYear();
+  const yr = HYDE_YEARS[hydeYearIdx] ?? HYDE_YEARS[HYDE_YEARS.length - 1];
   const pmtilesName = `hyde_${hydeVar}_${yr.label}.pmtiles`;
   const yrInfo = document.getElementById('hyde-year-info');
-  if (yrInfo) yrInfo.textContent = `срез: ${formatHydeYear(yr.year)} (ближайший к эпохе)`;
+  if (yrInfo) yrInfo.textContent =
+    formatHydeYear(yr.year) + (hydeSyncEra ? ' (ближайший к эпохе)' : '');
   map.addSource(sourceId, {
     type: 'raster',
     url: `pmtiles:///pmtiles/${pmtilesName}`,
@@ -766,6 +769,11 @@ eraSelect.addEventListener('change', () => {
   currentEra = eraSelect.value;
   updateEraDesc();
   applyFilters();
+  if (bgLayer === 'hyde' && hydeSyncEra) {
+    hydeYearIdx = nearestHydeIdx();
+    const slider = document.getElementById('hyde-slider');
+    if (slider) slider.value = String(hydeYearIdx);
+  }
   if (bgLayer === 'hyde') applyHydeLayer();
   if (bgLayer === 'paleo' && paleoSyncEra) {
     const idx = paleoNearestForEra();
@@ -789,6 +797,38 @@ paleoSlider?.addEventListener('input', () => {
   updatePaleoYearLabel();
   applyClimateLayer();
 });
+
+// HYDE-слайдер (живёт внутри bg-sub-hyde).
+const hydeSlider = document.getElementById('hyde-slider');
+const hydeSyncCb = document.getElementById('hyde-sync-era');
+hydeSlider?.addEventListener('input', () => {
+  if (hydeSyncCb && hydeSyncCb.checked) {
+    hydeSyncCb.checked = false;
+    hydeSyncEra = false;
+  }
+  hydeYearIdx = +hydeSlider.value;
+  applyHydeLayer();
+});
+hydeSyncCb?.addEventListener('change', () => {
+  hydeSyncEra = hydeSyncCb.checked;
+  if (hydeSyncEra) {
+    hydeYearIdx = nearestHydeIdx();
+    if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    applyHydeLayer();
+  }
+});
+
+// Заполнить datalist для HYDE-стопов (отметки на слайдере).
+(function initHydeDatalist() {
+  const dl = document.getElementById('hyde-stops');
+  if (!dl) return;
+  HYDE_YEARS.forEach((y, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.label = y.label;
+    dl.appendChild(opt);
+  });
+})();
 const strictDatingCb = document.getElementById('strict-dating');
 strictDatingCb?.addEventListener('change', () => {
   strictDating = strictDatingCb.checked;
@@ -926,13 +966,18 @@ document.querySelectorAll('input[name="bg-layer"]').forEach(r => {
     if (bgLayer === 'climate' && !CLIMATE_VARS.includes(currentLayer)) {
       currentLayer = 'bio_1';
     }
-    // Sync палео слайдера с эпохой при первом включении палео-режима.
+    // Sync палео-слайдера с эпохой при первом включении палео-режима.
     if (bgLayer === 'paleo' && paleoSyncEra) {
       const idx = paleoNearestForEra();
       if (idx != null && paleoSlider) {
         paleoSlider.value = String(idx);
         updatePaleoYearLabel();
       }
+    }
+    // Sync HYDE-слайдера с эпохой при первом включении.
+    if (bgLayer === 'hyde' && hydeSyncEra) {
+      hydeYearIdx = nearestHydeIdx();
+      if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
     }
     document.getElementById('koppen-legend').style.display =
       (bgLayer === 'climate' && currentLayer === 'koppen') ? 'block' : 'none';
@@ -971,9 +1016,14 @@ document.querySelectorAll('.paleo-chip').forEach(btn => {
 });
 document.querySelectorAll('.hyde-chip').forEach(btn => {
   btn.addEventListener('click', () => {
+    const wasHyde = bgLayer === 'hyde';
     bgLayer = 'hyde';
     document.querySelector('input[name="bg-layer"][value="hyde"]').checked = true;
     hydeVar = btn.dataset.var;
+    if (!wasHyde && hydeSyncEra) {
+      hydeYearIdx = nearestHydeIdx();
+      if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    }
     applyBgLayer();
   });
 });
