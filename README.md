@@ -189,6 +189,7 @@ uv run python scripts/run.py            # → http://localhost:8000/
 | [ISRIC SoilGrids 2017](https://files.isric.org/soilgrids/) | тип почвы WRB, TAXNWRB 250m | CC-BY 4.0 |
 | [HYDE 3.3](https://landuse.sites.uu.nl/hyde-project/) | историч. население / пахоты / пастбища (Klein Goldewijk) | CC-BY-NC-SA 4.0 |
 | [GeoEPR-2021](https://growup.ethz.ch/) | ~600 политически значимых этн. групп со статусом EPR (Cederman et al., ETH Zürich) | CC-BY-NC |
+| [Murdock 1967 Ethnographic Atlas](https://github.com/D-PLACE/dplace-data) | 1291 общество, 6 макрорегионов (Africa / Circum-Mediterranean / East Eurasia / Insular Pacific / N. America / S. America) | CC0 |
 | [Wikidata SPARQL](https://query.wikidata.org/) | поселения и города | CC0 |
 | [OpenStreetMap (Overpass)](https://overpass-api.de/) | archaeological_site, fort | ODbL |
 | [ESRI World Hillshade / Physical](https://services.arcgisonline.com/) | подложка рельефа | свободно для нон-комм |

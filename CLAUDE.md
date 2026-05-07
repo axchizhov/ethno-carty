@@ -37,6 +37,7 @@ uv run python -m pipelines.download_dem
 uv run python -m pipelines.download_soils
 uv run python -m pipelines.download_hyde
 uv run python -m pipelines.download_geoepr
+uv run python -m pipelines.download_murdock
 uv run python -m pipelines.build_pmtiles_raster
 uv run python -m pipelines.build_soils_pmtiles
 uv run python -m pipelines.build_hyde_pmtiles

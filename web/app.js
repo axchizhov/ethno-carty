@@ -226,6 +226,7 @@ let osmHistoricVisible = false;
 let biomesVisible = false;
 let mineralsVisible = false;
 let ethnicGroupsVisible = false;
+let murdockVisible = false;
 let hydeVisible = false;
 let paleoMode = false;
 let paleoSyncEra = true;
@@ -354,6 +355,7 @@ const showOsmHistoric = document.getElementById('show-osm-historic');
 const showBiomes = document.getElementById('show-biomes');
 const showMinerals = document.getElementById('show-minerals');
 const showEthnicGroups = document.getElementById('show-ethnic-groups');
+const showMurdock = document.getElementById('show-murdock');
 const showHyde = document.getElementById('show-hyde');
 const hydeVarSelect = document.getElementById('hyde-var');
 
@@ -1004,6 +1006,37 @@ showEthnicGroups.addEventListener('change', () => {
   const legend = document.getElementById('ethnic-legend');
   if (legend) legend.style.display = ethnicGroupsVisible ? 'block' : 'none';
 });
+
+showMurdock.addEventListener('change', () => {
+  murdockVisible = showMurdock.checked;
+  if (map.getLayer('murdock')) {
+    map.setLayoutProperty('murdock', 'visibility', murdockVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('murdock-legend');
+  if (legend) legend.style.display = murdockVisible ? 'block' : 'none';
+});
+
+map.on('click', 'murdock', (e) => {
+  if (!murdockVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="Murdock 1967 / D-PLACE CC0">📖</span></h3>
+      <div class="meta"><strong>${p.region_label || ''}</strong></div>
+      ${p.subregion_code ? `<div class="meta">Код: ${p.society_id} (подгруппа ${p.subregion_code})</div>` : ''}
+      ${p.alt_names ? `<div class="meta">Другие имена: ${p.alt_names}</div>` : ''}
+      ${p.focal_year ? `<div class="meta">Дата описания: ~${p.focal_year} CE</div>` : ''}
+      ${p.glottocode ? `<div class="meta">Glottocode: <a href="https://glottolog.org/resource/languoid/id/${p.glottocode}" target="_blank">${p.glottocode}</a></div>` : ''}
+      ${p.hraf_link ? `<div class="source"><a href="${p.hraf_link}" target="_blank">HRAF eHRAF →</a></div>` : ''}
+      <div class="source">Murdock 1967, Ethnographic Atlas (via D-PLACE, CC0).</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'murdock', () => {
+  if (murdockVisible) map.getCanvas().style.cursor = 'pointer';
+});
+map.on('mouseleave', 'murdock', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'ethnic-groups-fill', (e) => {
   if (!ethnicGroupsVisible) return;

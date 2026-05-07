@@ -701,6 +701,29 @@
       }
     },
     {
+      "id": "murdock",
+      "type": "circle",
+      "source": "vectors",
+      "source-layer": "murdock",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 4, 8, 6.5],
+        "circle-color": [
+          "match", ["get", "region_letter"],
+          "A", "#e8a23a",
+          "C", "#c14b6e",
+          "E", "#5a9bd5",
+          "I", "#3aa260",
+          "N", "#9b59b6",
+          "S", "#e67e22",
+          "#888"
+        ],
+        "circle-stroke-color": "#1a1a1a",
+        "circle-stroke-width": 0.8,
+        "circle-opacity": 0.85
+      }
+    },
+    {
       "id": "ethnic-groups-fill",
       "type": "fill",
       "source": "vectors",
