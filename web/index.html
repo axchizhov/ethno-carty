@@ -356,6 +356,10 @@
         <span>Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990)</span>
       </label>
       <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="paleo_biomes">
+        <span>Палео-биомы (Beyer 2020, BIOME4, 22 kyr BP → 1990)</span>
+      </label>
+      <label class="bg-radio">
         <input type="radio" name="bg-layer" value="hyde">
         <span>Землепользование (HYDE 3.3)</span>
       </label>
@@ -377,6 +381,28 @@
           <input type="checkbox" id="paleo-sync-era" checked>
           <span style="font-size:11px;">синхронизировать с эпохой</span>
         </label>
+      </div>
+      <div class="bg-sub" id="bg-sub-paleo_biomes" style="display:none">
+        <div class="muted" style="font-size:11px;">Год:</div>
+        <input type="range" id="beyer-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
+        <div id="beyer-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="beyer-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+        <div class="koppen-legend" style="margin-top:6px;font-size:10px;">
+          <div class="muted" style="margin-bottom:4px;">BIOME4 (Beyer 2020):</div>
+          <div class="koppen-row"><span class="sw" style="background:#0a6b1a"></span>1 трoп. вечнозелёный лес</div>
+          <div class="koppen-row"><span class="sw" style="background:#5db95e"></span>4 умер. широколиственный</div>
+          <div class="koppen-row"><span class="sw" style="background:#3a7a4a"></span>5 умер. хвойный</div>
+          <div class="koppen-row"><span class="sw" style="background:#1f5e58"></span>10 тайга</div>
+          <div class="koppen-row"><span class="sw" style="background:#cdb04a"></span>12 саванна</div>
+          <div class="koppen-row"><span class="sw" style="background:#d4b450"></span>20 умер. луга/степь</div>
+          <div class="koppen-row"><span class="sw" style="background:#e8d28a"></span>21 пустыня</div>
+          <div class="koppen-row"><span class="sw" style="background:#a8b5b0"></span>22 степная тундра</div>
+          <div class="koppen-row"><span class="sw" style="background:#b8c4be"></span>24 карликовый кустарник тундры</div>
+          <div class="koppen-row"><span class="sw" style="background:#f0f0f0"></span>28 ледник</div>
+        </div>
       </div>
       <div class="bg-sub" id="bg-sub-hyde" style="display:none">
         <div class="chip-row"><span class="chip-row-label">перем:</span><div class="chip-cell">

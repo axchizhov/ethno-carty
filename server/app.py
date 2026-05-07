@@ -376,6 +376,26 @@ def climatograph(
     )
 
 
+@app.get("/biome_beyer")
+def biome_beyer(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_ce: int = Query(...),
+) -> JSONResponse:
+    """Сэмпл палеобиома Beyer 2020 (BIOME4 класс) в точке."""
+    from pipelines.time_axis import nearest_stop
+    nearest_year, _ = nearest_stop(year_ce)
+    path = ROOT / "data" / "processed" / "biomes_beyer" / f"{nearest_year}.tif"
+    if not path.exists():
+        return JSONResponse({"year_ce": nearest_year, "biome_code": None})
+    try:
+        v = _sample(_open_tif(path), lat, lon)
+        code = int(v) if v is not None else None
+    except Exception:
+        code = None
+    return JSONResponse({"year_ce": nearest_year, "biome_code": code})
+
+
 @app.get("/paleo_bio")
 def paleo_bio(
     lat: float = Query(..., ge=-90, le=90),

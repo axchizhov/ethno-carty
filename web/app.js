@@ -227,6 +227,13 @@ const LAYER_DESCRIPTIONS = {
             '• ключ. количеств. инструмент в исследованиях этнополит. конфликтов и распада многонац. государств\n' +
             '• статусы EPR: monopoly / dominant / senior / junior / powerless / discriminated\n' +
             '• применим только к XX–XXI вв.',
+  paleo_biomes: 'Beyer 2020 палеобиомы (BIOME4, 28 классов). Реконструкция растительности за последние 22 kyr с шагом ~1000 лет.\n' +
+            'Источник: Beyer R., Krapp M., Manica A. 2020, Sci. Data 7:236; CC-BY 4.0.\n\n' +
+            'Этногр.:\n' +
+            '• сдвиг тайги/тундры на юг в LGM объясняет, где жили мамонтовые охотники\n' +
+            '• рефугиумы умеренных лесов в LGM (Балканы, Кавказ, Альпы) — важны для филогеографии видов и людей\n' +
+            '• появление лесов в голоцене (Cfb, Dfb) — основа неолитизации Европы\n' +
+            '• сахельские саванны 6 kyr BP были влажнее → Зелёный Сахара',
 };
 
 function colorOf(cultureId) {
@@ -278,6 +285,8 @@ let timeAxis = [];  // загружается с /time_axis
 let hydeVar = 'popd';
 let hydeYearIdx = 8;       // индекс в HYDE_YEARS (8 = 2000 CE по умолчанию)
 let hydeSyncEra = true;    // снимается, когда пользователь двигает слайдер вручную
+let beyerYearCe = 1990;    // активный year_ce для Beyer-палеобиомов
+let beyerSyncEra = true;
 // Переменные, валидные для палео-подложки (есть pmtiles в bio_*_paleo_<year>.pmtiles).
 const PALEO_VARS = new Set(['bio_1', 'bio_4', 'bio_12', 'bio_15']);
 // Все климатические переменные — порядок задаёт валидность для bgLayer='climate'.
@@ -366,6 +375,28 @@ function applyHydeLayer() {
     type: 'raster',
     source: sourceId,
     paint: { 'raster-opacity': 0.65 },
+  }, beforeLayer);
+}
+
+// Beyer 2020 палеобиомы (BIOME4) — растровая подложка по выбранному year_ce.
+function applyBeyerLayer() {
+  const layerId = 'beyer-overlay';
+  const sourceId = 'beyer-source';
+  if (map.getLayer(layerId)) map.removeLayer(layerId);
+  if (map.getSource(sourceId)) map.removeSource(sourceId);
+  if (bgLayer !== 'paleo_biomes') return;
+  const pmtilesName = `biomes_beyer_${beyerYearCe}.pmtiles`;
+  map.addSource(sourceId, {
+    type: 'raster',
+    url: `pmtiles:///pmtiles/${pmtilesName}`,
+    tileSize: 256,
+  });
+  const beforeLayer = map.getLayer('settlements') ? 'settlements' : null;
+  map.addLayer({
+    id: layerId,
+    type: 'raster',
+    source: sourceId,
+    paint: { 'raster-opacity': 0.55 },
   }, beforeLayer);
 }
 
@@ -501,7 +532,13 @@ async function loadTimeAxis() {
     slider.max = String(Math.max(timeAxis.length - 1, 0));
     slider.value = String(timeAxis.length - 1);
   }
+  const bSlider = document.getElementById('beyer-slider');
+  if (bSlider) {
+    bSlider.max = String(Math.max(timeAxis.length - 1, 0));
+    bSlider.value = String(timeAxis.length - 1);
+  }
   updatePaleoYearLabel();
+  if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
 }
 
 function updatePaleoYearLabel() {
@@ -813,8 +850,10 @@ async function applyClimateLayer() {
 function applyBgLayer() {
   // 1. Block 2 sub-блоки переключаются по bgLayer; bg-sub-climate всегда видим.
   const subPaleo = document.getElementById('bg-sub-paleo');
+  const subBeyer = document.getElementById('bg-sub-paleo_biomes');
   const subHyde = document.getElementById('bg-sub-hyde');
   if (subPaleo) subPaleo.style.display = (bgLayer === 'paleo') ? 'block' : 'none';
+  if (subBeyer) subBeyer.style.display = (bgLayer === 'paleo_biomes') ? 'block' : 'none';
   if (subHyde) subHyde.style.display = (bgLayer === 'hyde') ? 'block' : 'none';
 
   // 2. Внутри bg-sub-climate показать ровно одну легенду / описание.
@@ -842,9 +881,10 @@ function applyBgLayer() {
       bgLayer === 'ethnic' ? 'visible' : 'none');
   }
 
-  // 4. Растровые подложки — applyClimateLayer и applyHydeLayer сами знают bgLayer.
+  // 4. Растровые подложки — apply* сами знают bgLayer.
   applyClimateLayer();
   applyHydeLayer();
+  applyBeyerLayer();
 
   // 5. Активные чипы
   updateChipActive();
@@ -881,6 +921,15 @@ eraSelect.addEventListener('change', () => {
       const slider = document.getElementById('paleo-slider');
       if (slider) slider.value = String(idx);
       updatePaleoYearLabel();
+    }
+  }
+  if (bgLayer === 'paleo_biomes' && beyerSyncEra) {
+    const idx = paleoNearestForEra();
+    const bSlider = document.getElementById('beyer-slider');
+    if (idx != null && bSlider) {
+      bSlider.value = String(idx);
+      if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
+      applyBeyerLayer();
     }
   }
 });
@@ -948,6 +997,38 @@ paleoSyncCb?.addEventListener('change', () => {
     if (idx != null && paleoSlider) {
       paleoSlider.value = String(idx);
       updatePaleoYearLabel();
+    }
+  }
+});
+
+// Beyer 2020 палеобиомы — слайдер по тем же 15 стопам что у палеоклимата.
+const beyerSlider = document.getElementById('beyer-slider');
+const beyerSyncCb = document.getElementById('beyer-sync-era');
+function updateBeyerYearLabel() {
+  if (!beyerSlider || !timeAxis.length) return;
+  const idx = +beyerSlider.value;
+  const stop = timeAxis[idx];
+  if (!stop) return;
+  beyerYearCe = stop.year_ce;
+  const label = document.getElementById('beyer-year-label');
+  if (label) label.textContent = stop.label + (stop.year_ce === 1990 ? ' (= modern)' : '');
+}
+beyerSlider?.addEventListener('input', () => {
+  if (beyerSyncCb && beyerSyncCb.checked) {
+    beyerSyncCb.checked = false;
+    beyerSyncEra = false;
+  }
+  updateBeyerYearLabel();
+  applyBeyerLayer();
+});
+beyerSyncCb?.addEventListener('change', () => {
+  beyerSyncEra = beyerSyncCb.checked;
+  if (beyerSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null && beyerSlider) {
+      beyerSlider.value = String(idx);
+      updateBeyerYearLabel();
+      applyBeyerLayer();
     }
   }
 });
@@ -1086,6 +1167,14 @@ document.querySelectorAll('input[name="bg-layer"]').forEach(r => {
     if (bgLayer === 'hyde' && hydeSyncEra) {
       hydeYearIdx = nearestHydeIdx();
       if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    }
+    if (bgLayer === 'paleo_biomes' && beyerSyncEra) {
+      const idx = paleoNearestForEra();
+      const bSlider = document.getElementById('beyer-slider');
+      if (idx != null && bSlider) {
+        bSlider.value = String(idx);
+        if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
+      }
     }
     updateLayerDesc();
     applyBgLayer();
@@ -1633,10 +1722,13 @@ map.on('dblclick', async (e) => {
   const { lat, lng } = e.lngLat;
   try {
     // Климатограф всегда из WorldClim (современный) — для стабильности UI.
-    // Параллельно тянем палео-bio в точке, если активен палео-режим.
+    // Параллельно тянем палео-bio + Beyer в точке (если активны).
     const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
     const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
       ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const beyerReq = (bgLayer === 'paleo_biomes')
+      ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const r = await climReq;
     if (!r.ok) {
@@ -1645,6 +1737,7 @@ map.on('dblclick', async (e) => {
     }
     const data = await r.json();
     data.paleo_bio = await paleoReq;
+    data.beyer = await beyerReq;
     showClimatograph(data, lat, lng);
   } catch {
     alert('Климатограф недоступен. Сервер не запущен?');
@@ -1847,6 +1940,39 @@ function highlightBiome(ecoName) {
 
 // Кеппен-Гейгер классификация в точке (порт _classify_koppen из build_koppen.py).
 // Принимает 12 значений T (°C) и P (мм) и широту; возвращает {code, label}.
+// BIOME4 28 классов (Kaplan 2003) — короткие русские названия для правой панели.
+const BEYER_LABELS = {
+  0:  'нет данных / вода',
+  1:  'троп. вечнозелёный лес',
+  2:  'троп. полу-листопадный лес',
+  3:  'троп. листопадный лес',
+  4:  'умер. широколиственный',
+  5:  'умер. хвойный',
+  6:  'тёплый смешанный',
+  7:  'прохл. смешанный',
+  8:  'прохл. хвойный',
+  9:  'холодный смешанный',
+  10: 'тайга вечнозелёная',
+  11: 'тайга листопадная',
+  12: 'троп. саванна',
+  13: 'троп. ксерофитный кустарник',
+  14: 'умер. ксерофитный кустарник',
+  15: 'жестколистное редколесье',
+  16: 'умер. широколиств. саванна',
+  17: 'хвойное редколесье',
+  18: 'бореальный паркланд',
+  19: 'троп. луга',
+  20: 'умер. луга / степь',
+  21: 'пустыня',
+  22: 'степная тундра',
+  23: 'кустарниковая тундра',
+  24: 'карлик. кустарник тундры',
+  25: 'стелющийся кустарник',
+  26: 'подушечники / лишайники',
+  27: 'обнажения',
+  28: 'ледник',
+};
+
 const KOPPEN_TABLE = {
   1:  { code: 'Af',  ru: 'влажный тропический' },
   2:  { code: 'Am',  ru: 'муссонный' },
@@ -1976,8 +2102,14 @@ function allLayersRows(data, lat) {
   const paleoYr = pb && pb.year_ce != null ? pb.year_ce : null;
   const sections = [
     { title: 'биом', rows: [
-      { key: 'biomes',             icon: '🌿', label: 'тип',           value: biomeRu },
+      { key: 'biomes',             icon: '🌿', label: 'современный',   value: biomeRu },
       { key: 'biomes',             icon: '🌳', label: 'экорегион',     value: biome ? biome.eco_name : null },
+      ...(data.beyer && data.beyer.biome_code != null ? [{
+        key: 'paleo_biomes',
+        icon: '🍃',
+        label: `Beyer (${data.beyer.year_ce < 0 ? -data.beyer.year_ce + ' BCE' : data.beyer.year_ce + ' CE'})`,
+        value: BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`,
+      }] : []),
     ]},
     { title: 'температура', rows: [
       { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
