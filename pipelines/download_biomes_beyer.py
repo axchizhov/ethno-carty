@@ -111,7 +111,10 @@ def main(skip_download: bool = typer.Option(False, "--skip-download", help="не
         raise typer.BadParameter(f"{nc_path} не найден")
 
     typer.echo(f"  • открываю {nc_path.name} ({nc_path.stat().st_size / 1e9:.2f} ГБ)…")
-    ds = xr.open_dataset(nc_path)
+    # Beyer 2020 хранит time как `years since present` — кастомный unit,
+    # xarray default decode не понимает. Открываем с decode_times=False
+    # и интерпретируем сами.
+    ds = xr.open_dataset(nc_path, decode_times=False)
     typer.echo(f"  • переменные: {list(ds.data_vars)[:20]}")
     typer.echo(f"  • размерности: {dict(ds.sizes)}")
 
@@ -131,28 +134,29 @@ def main(skip_download: bool = typer.Option(False, "--skip-download", help="не
         return
 
     time_values = ds[time_dim_name].values
-    typer.echo(f"  • time '{time_dim_name}': диапазон {time_values.min():.0f} … {time_values.max():.0f}, шагов {len(time_values)}")
+    time_units = ds[time_dim_name].attrs.get("units", "")
+    typer.echo(f"  • time '{time_dim_name}': units='{time_units}', диапазон {time_values.min():.0f} … {time_values.max():.0f}, шагов {len(time_values)}")
 
-    # Beyer хранит время в kyr BP (по странице описания). Проверим знак.
-    # Если values преимущественно положительные — это kyr BP (или yr BP).
-    # Beyer 2020 reference 1950 CE = 0 BP.
-    is_kyr = abs(time_values).max() < 1000  # если max < 1000, это kyr (Beyer 0..120 ky BP)
-    multiplier = 1000 if is_kyr else 1
-    typer.echo(f"  • интерпретирую time как {'kyr' if is_kyr else 'yr'} BP")
+    # Beyer 2020: units = 'years since present', reference = 1950 CE.
+    # «present» = 1950 CE (стандарт BP). Положительные значения = в прошлом.
+    # Если values отрицательные — current/будущее (не должно быть в Beyer).
+    multiplier = 1  # values уже в годах
 
     # Найти координаты lat / lon
     lat = ds["latitude"].values if "latitude" in ds else ds["lat"].values
     lon = ds["longitude"].values if "longitude" in ds else ds["lon"].values
     typer.echo(f"  • грид: {len(lat)} × {len(lon)} (lat × lon)")
 
-    # Для каждого стопа TIME_AXIS — найти ближайший срез
+    # Для каждого стопа TIME_AXIS — найти ближайший срез.
+    # Beyer time storage: 'years since present', где present = 1950 CE и
+    # negative = в прошлом. Значит, time_value = year_ce - 1950.
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     written = 0
     for year_ce, _timestep in TIME_AXIS:
-        target_bp = (1950 - year_ce) / multiplier
-        idx = int(np.argmin(np.abs(time_values - target_bp)))
-        actual_bp = float(time_values[idx])
-        actual_year_ce = int(round(1950 - actual_bp * multiplier))
+        target = (year_ce - 1950) * multiplier
+        idx = int(np.argmin(np.abs(time_values - target)))
+        actual_time = float(time_values[idx])
+        actual_year_ce = int(round(1950 + actual_time / multiplier))
         delta = abs(actual_year_ce - year_ce)
 
         # Извлекаем 2D срез
