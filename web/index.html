@@ -162,20 +162,11 @@
     <div class="muted block-intro">Современный срез (климат / биомы / этносы) + не-перекрывающие оверлеи.</div>
 
     <h3>Подложка карты</h3>
-    <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой; все варианты — взаимоисключающие.</div>
-    <div class="bg-radios">
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="none" checked>
-        <span>нет</span>
-      </label>
-      <label class="bg-radio">
-        <input type="radio" name="bg-layer" value="climate">
-        <span>Климат, биомы, этногруппы</span>
-      </label>
-    </div>
+    <div class="muted" style="font-size:11px;margin-bottom:4px;">Один полно-покрывающий слой за раз.</div>
     <div class="bg-info">
-      <div class="bg-sub" id="bg-sub-climate" style="display:none">
-        <div class="chip-row"><span class="chip-row-label">категории:</span>
+      <div class="bg-sub" id="bg-sub-climate">
+        <div class="chip-row"><span class="chip-row-label">выбор:</span>
+          <button type="button" class="chip category-chip" data-bg="none">нет</button>
           <button type="button" class="chip climate-chip" data-var="koppen">Кеппен</button>
           <button type="button" class="chip category-chip" data-bg="biomes">биомы</button>
           <button type="button" class="chip category-chip" data-bg="ethnic">этногруппы</button>

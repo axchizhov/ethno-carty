@@ -653,14 +653,26 @@ document.getElementById('cultures-all').addEventListener('click', () => setAllCu
 document.getElementById('cultures-none').addEventListener('click', () => setAllCultures(false));
 
 // 8. Климатический слой (climate / paleo подложки).
+// Pending counter — несколько вызовов могут перекрываться, индикатор гасим
+// только когда все завершились.
+let _climatePending = 0;
 async function applyClimateLayer() {
   const layerId = 'climate-overlay';
   const sourceId = 'climate-source';
   const status = document.getElementById('layer-status');
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
-  if (status) status.style.display = 'none';
-  if (bgLayer !== 'climate' && bgLayer !== 'paleo') return;
+  if (bgLayer !== 'climate' && bgLayer !== 'paleo') {
+    if (status && _climatePending === 0) status.style.display = 'none';
+    return;
+  }
+  // Покажем «загружаю» сразу — fetch HEAD занимает 50–500 мс.
+  _climatePending++;
+  if (status) {
+    status.textContent = '… загружаю';
+    status.className = 'layer-status checking';
+    status.style.display = 'block';
+  }
   // Палео-подложка: ищем <var>_paleo_<year_ce>.pmtiles. Иначе fallback на современный.
   let pmtilesName = `${currentLayer}.pmtiles`;
   if (bgLayer === 'paleo' && paleoYearCe !== 1990 && PALEO_VARS.has(currentLayer)) {
@@ -673,7 +685,6 @@ async function applyClimateLayer() {
   try {
     const r = await fetch(`/pmtiles/${pmtilesName}`, { method: 'HEAD' });
     if (!r.ok) {
-      // Показываем только при отсутствии файла — пользователь знает, что слой не готов.
       if (status) {
         status.textContent = `⚠ ${pmtilesName} ещё не построен`;
         status.className = 'layer-status missing';
@@ -693,32 +704,26 @@ async function applyClimateLayer() {
       source: sourceId,
       paint: { 'raster-opacity': 0.50 },
     }, beforeLayer);
+    if (status) status.style.display = 'none';
   } catch (err) {
     if (status) {
       status.textContent = '⚠ сервер не отвечает';
       status.className = 'layer-status missing';
       status.style.display = 'block';
     }
+  } finally {
+    _climatePending--;
   }
 }
 
-// Применить bgLayer (radio-выбор подложки). Скрывает все, показывает один.
-// Климат / биомы / этногруппы делят один sub-блок (bg-sub-climate),
-// но переключаются чипами — radio name="bg-layer" даёт только два значения
-// 'none' и 'climate' (последний — собирательный).
+// Применить bgLayer. Климат / биомы / этногруппы / нет — чипы в bg-sub-climate
+// (всегда видим). Палео / HYDE — radio в block 2; sub-блоки появляются при выборе.
 function applyBgLayer() {
-  // 1. Sub-блоки: climate/biomes/ethnic → bg-sub-climate; paleo → bg-sub-paleo; hyde → bg-sub-hyde.
-  for (const sub of document.querySelectorAll('.bg-sub')) {
-    sub.style.display = 'none';
-  }
-  let subId = null;
-  if (['climate', 'biomes', 'ethnic'].includes(bgLayer)) subId = 'bg-sub-climate';
-  else if (bgLayer === 'paleo') subId = 'bg-sub-paleo';
-  else if (bgLayer === 'hyde') subId = 'bg-sub-hyde';
-  if (subId) {
-    const sub = document.getElementById(subId);
-    if (sub) sub.style.display = 'block';
-  }
+  // 1. Block 2 sub-блоки переключаются по bgLayer; bg-sub-climate всегда видим.
+  const subPaleo = document.getElementById('bg-sub-paleo');
+  const subHyde = document.getElementById('bg-sub-hyde');
+  if (subPaleo) subPaleo.style.display = (bgLayer === 'paleo') ? 'block' : 'none';
+  if (subHyde) subHyde.style.display = (bgLayer === 'hyde') ? 'block' : 'none';
 
   // 2. Внутри bg-sub-climate показать ровно одну легенду / описание.
   const koppenLegend = document.getElementById('koppen-legend');
@@ -986,22 +991,28 @@ document.querySelectorAll('input[name="bg-layer"]').forEach(r => {
   });
 });
 
-// Чип-кнопки для климат / палео / hyde переменных.
+// Снять выбор с любых radio (палео/hyde в block 2) — используется при клике
+// чипов в block 1, чтобы radio не оставались визуально checked.
+function uncheckTimeRadios() {
+  document.querySelectorAll('input[name="bg-layer"]').forEach(r => { r.checked = false; });
+}
+
+// Чип-кнопки для климатических переменных.
 document.querySelectorAll('.climate-chip').forEach(btn => {
   btn.addEventListener('click', () => {
+    uncheckTimeRadios();
     bgLayer = 'climate';
-    document.querySelector('input[name="bg-layer"][value="climate"]').checked = true;
     currentLayer = btn.dataset.var;
     updateLayerDesc();
     applyBgLayer();
   });
 });
 
-// Категориальные чипы (биомы / этногруппы) — переключают bgLayer без смены currentLayer.
+// Категориальные чипы: «нет» / «биомы» / «этногруппы».
 document.querySelectorAll('.category-chip').forEach(btn => {
   btn.addEventListener('click', () => {
+    uncheckTimeRadios();
     bgLayer = btn.dataset.bg;
-    document.querySelector('input[name="bg-layer"][value="climate"]').checked = true;
     applyBgLayer();
   });
 });
@@ -2006,7 +2017,6 @@ map.on('load', async () => {
   applyFilters();
   // По умолчанию подложка выключена — чистая карта для разведки.
   bgLayer = 'none';
-  document.querySelector('input[name="bg-layer"][value="none"]').checked = true;
   document.getElementById('koppen-legend').style.display = 'none';
   applyBgLayer();
 });
