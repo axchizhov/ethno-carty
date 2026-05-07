@@ -1646,6 +1646,43 @@ function showClimatograph(data, lat, lng) {
           yAxisID: 'p',
           order: 2,
         },
+        // Полупрозрачные «error-bar» осадков mean ± σ через bar второго порядка
+        ...(data.p_std && data.p_std.some(v => v != null) ? [{
+          type: 'bar',
+          label: 'P ± σ',
+          data: data.p_mm.map((v, i) => v != null && data.p_std[i] != null ? 2 * data.p_std[i] : null),
+          base: data.p_mm.map((v, i) => v != null && data.p_std[i] != null ? v - data.p_std[i] : null),
+          backgroundColor: 'rgba(100,143,255,0.20)',
+          borderColor: 'rgba(100,143,255,0.50)',
+          borderWidth: 1,
+          yAxisID: 'p',
+          order: 3,
+          barPercentage: 0.40,
+          categoryPercentage: 1.0,
+        }] : []),
+        // T-band mean ± σ как заштрихованная зона
+        ...(data.t_std && data.t_std.some(v => v != null) ? [{
+          type: 'line',
+          label: 'T + σ',
+          data: data.t_celsius.map((v, i) => v != null && data.t_std[i] != null ? v + data.t_std[i] : null),
+          borderColor: 'rgba(254,97,0,0.0)',
+          backgroundColor: 'rgba(254,97,0,0.18)',
+          fill: '+1',  // fill до следующего dataset (T - σ)
+          pointRadius: 0,
+          yAxisID: 't',
+          tension: 0.3,
+          order: 0,
+        }, {
+          type: 'line',
+          label: 'T − σ',
+          data: data.t_celsius.map((v, i) => v != null && data.t_std[i] != null ? v - data.t_std[i] : null),
+          borderColor: 'rgba(254,97,0,0.0)',
+          backgroundColor: 'rgba(254,97,0,0.0)',
+          pointRadius: 0,
+          yAxisID: 't',
+          tension: 0.3,
+          order: 0,
+        }] : []),
         {
           type: 'line',
           label: 'Температура',
@@ -1694,14 +1731,16 @@ function showClimatograph(data, lat, lng) {
             color: CLIM_FG,
             font: { weight: '600' },
             generateLabels: (chart) =>
-              chart.data.datasets.map((ds, i) => ({
-                text: ds.label + (ds.yAxisID === 't' ? ', °C' : ', мм'),
-                fillStyle: ds.backgroundColor,
-                strokeStyle: ds.borderColor,
-                lineWidth: 0,
-                fontColor: ds.yAxisID === 't' ? COLOR_T : COLOR_P,
-                datasetIndex: i,
-              })),
+              chart.data.datasets
+                .filter(ds => ds.label === 'Температура' || ds.label === 'Осадки')
+                .map((ds, i) => ({
+                  text: ds.label + (ds.yAxisID === 't' ? ', °C' : ', мм'),
+                  fillStyle: ds.backgroundColor,
+                  strokeStyle: ds.borderColor,
+                  lineWidth: 0,
+                  fontColor: ds.yAxisID === 't' ? COLOR_T : COLOR_P,
+                  datasetIndex: chart.data.datasets.indexOf(ds),
+                })),
           },
         },
         tooltip: {

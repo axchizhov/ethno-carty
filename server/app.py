@@ -32,6 +32,7 @@ DEM_DIR = ROOT / "data" / "processed" / "dem"
 SOILS_DIR = ROOT / "data" / "processed" / "soils"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
+CRU_STD_DIR = ROOT / "data" / "processed" / "cru_std"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
@@ -381,6 +382,15 @@ def climatograph(
         except Exception:
             return None
 
+    # CRU TS межгодовая вариативность T и P (1901–2022, по-месячно std).
+    # Только когда читаем WorldClim — CHELSA-палео имеет другой временной охват.
+    t_std: list[float | None] = []
+    p_std: list[float | None] = []
+    if paleo_dir is None and CRU_STD_DIR.exists():
+        for m in range(1, 13):
+            t_std.append(_safe_sample(CRU_STD_DIR / f"tmp_std_{m:02d}.tif"))
+            p_std.append(_safe_sample(CRU_STD_DIR / f"pre_std_{m:02d}.tif"))
+
     elevation_m = _safe_sample(DEM_DIR / "elevation.tif")
     slope_deg = _safe_sample(DEM_DIR / "slope.tif")
     soil_v = _safe_sample(SOILS_DIR / "soiltype.tif")
@@ -404,6 +414,8 @@ def climatograph(
             "months": list(range(1, 13)),
             "t_celsius": t_values,
             "p_mm": p_values,
+            "t_std": t_std,
+            "p_std": p_std,
             "elevation_m": elevation_m,
             "slope_deg": slope_deg,
             "soil_code": soil_code,

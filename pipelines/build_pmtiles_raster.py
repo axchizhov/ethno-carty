@@ -32,6 +32,7 @@ from rasterio.warp import calculate_default_transform, reproject
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
+CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 RGB_DIR = ROOT / "data" / "processed" / "worldclim_rgb"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 
@@ -149,6 +150,62 @@ def _mbtiles_to_pmtiles(mbtiles: Path, pmtiles: Path) -> bool:
         pmtiles.unlink()
     subprocess.run(["pmtiles", "convert", str(mbtiles), str(pmtiles)], check=True)
     return True
+
+
+# Маппинг из имён WorldClim (bio_1, bio_4, bio_12, bio_15) в имена CHELSA-TraCE21k
+# (bio01, bio04, bio12, bio15) для палео-режима.
+PALEO_BIO_MAP = {
+    "bio_1":  "bio01",
+    "bio_4":  "bio04",
+    "bio_12": "bio12",
+    "bio_15": "bio15",
+}
+
+
+@app.command(name="paleo")
+def paleo() -> None:
+    """Собирает PMTiles для всех скачанных CHELSA-TraCE21k палео-стопов.
+
+    Для каждой папки data/processed/chelsa_trace21k/<year_ce>/ с нужными
+    bio-файлами создаётся соответствующий <wc_name>_paleo_<year_ce>.pmtiles
+    с теми же cmap/vmin/vmax что и для WorldClim-аналога.
+    """
+    if not CHELSA_PALEO_DIR.exists():
+        typer.echo(f"  ⚠ {CHELSA_PALEO_DIR} не найден; запусти download_chelsa_trace21k")
+        return
+    RGB_DIR.mkdir(parents=True, exist_ok=True)
+    PMTILES_DIR.mkdir(parents=True, exist_ok=True)
+
+    stops = sorted(
+        (int(d.name) for d in CHELSA_PALEO_DIR.iterdir() if d.is_dir() and d.name.lstrip("-").isdigit()),
+    )
+    typer.echo(f"  ⇒ {len(stops)} палео-стопов: {stops}")
+
+    for year_ce in stops:
+        stop_dir = CHELSA_PALEO_DIR / str(year_ce)
+        for wc_name, paleo_name in PALEO_BIO_MAP.items():
+            cfg = LAYERS.get(wc_name)
+            if cfg is None:
+                continue
+            src = stop_dir / f"{paleo_name}.tif"
+            if not src.exists():
+                continue
+            tag = f"{wc_name}_paleo_{year_ce}"
+            rgb = RGB_DIR / f"{tag}_rgb.tif"
+            rgb_3857 = RGB_DIR / f"{tag}_rgb_3857.tif"
+            mbtiles = PMTILES_DIR / f"{tag}.mbtiles"
+            pmtiles = PMTILES_DIR / f"{tag}.pmtiles"
+            if pmtiles.exists() and pmtiles.stat().st_mtime >= src.stat().st_mtime:
+                typer.echo(f"  • {tag}: пропуск (актуальные)")
+                continue
+            typer.echo(f"==> {tag} ({cfg['label']})")
+            if not rgb.exists():
+                _normalize_to_rgb(src, rgb, cfg["vmin"], cfg["vmax"], cfg["cmap"])
+            if not rgb_3857.exists():
+                _to_web_mercator(rgb, rgb_3857)
+            _build_mbtiles(rgb_3857, mbtiles, tag)
+            _mbtiles_to_pmtiles(mbtiles, pmtiles)
+            typer.echo(f"  ✓ {pmtiles.name}")
 
 
 @app.command()
