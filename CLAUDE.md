@@ -72,7 +72,7 @@ uv run pytest
 2. **Историческая физика** (новый слой v2 — палеоклимат + палеобиомы): CHELSA-TraCE21k 21 kyr BP → 1990 CE, 15 дискретных стопов; Beyer 2020 палеобиомы. Управляется собственным слайдером `year_ce`. Sync-toggle с эпохой для удобства.
 3. **Культурный оверлей** (зависит от эпохи): поселения, культуры (KDE-heatmap), AI-полигоны, кочевые маршруты, морские пути. Фильтруется по выбранной эпохе из `catalog/chronologies.yaml`.
 
-Источники объединены в один **`vectors.pmtiles`** (текущая версия — 9 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`, `biomes`, `minerals`). Климат и палеоклимат — отдельные растровые PMTiles на переменную/срез (`tavg_01.pmtiles`, …, `bio_1_paleo_-4000.pmtiles`).
+Источники объединены в один **`vectors.pmtiles`** (текущая версия — 11 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `geography`, `osm_historic`, `biomes`, `minerals`, `ethnic_groups`, `murdock`, `glottolog_languages`). Климат и палеоклимат — отдельные растровые PMTiles на переменную/срез (`tavg_01.pmtiles`, …, `bio_1_paleo_-4000.pmtiles`).
 
 UI-панель **(после v2)** структурирована в три блока с h2-заголовками — Современная физическая основа / Историческая физика / Культурный оверлей.
 
@@ -82,7 +82,7 @@ UI-панель **(после v2)** структурирована в три б�
 
 **Климатограф**: единственный «живой» серверный endpoint `/climatograph?lat=&lon=&era=` читает 12 NetCDF/COG в точке через rioxarray и возвращает массивы T/Pr.
 
-**FastAPI** делает минимум: `/chronologies`, `/regions`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
+**FastAPI** делает минимум: `/chronologies`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
 
 **Глобальный bbox** = `pipelines/bbox.py` `BBOX(-180, -60, 180, 85)`. Все pipeline'ы импортируют его. Перенос на другой охват — изменение одной константы + ререн всех pipeline'ов.
 

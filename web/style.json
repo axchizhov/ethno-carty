@@ -416,59 +416,6 @@
       }
     },
     {
-      "id": "regions-fill",
-      "type": "fill",
-      "source": "vectors",
-      "source-layer": "regions",
-      "layout": { "visibility": "none" },
-      "paint": {
-        "fill-color": [
-          "match", ["get", "region_id"],
-          "arctic_tundra",     "#dee2e6",
-          "boreal_forest",     "#52b788",
-          "temperate_forest",  "#74c69d",
-          "forest_steppe",     "#d4a373",
-          "pontic_steppe",     "#e9c46a",
-          "caucasus_anatolia", "#bc4749",
-          "central_asia",      "#e76f51",
-          "inner_asia",        "#a44a3f",
-          "far_east",          "#7b2cbf",
-          "#cccccc"
-        ],
-        "fill-opacity": 0.10
-      }
-    },
-    {
-      "id": "regions-outline",
-      "type": "line",
-      "source": "vectors",
-      "source-layer": "regions",
-      "layout": { "visibility": "none" },
-      "paint": {
-        "line-color": "#444",
-        "line-width": 1.0,
-        "line-dasharray": [4, 2],
-        "line-opacity": 0.6
-      }
-    },
-    {
-      "id": "regions-labels",
-      "type": "symbol",
-      "source": "vectors",
-      "source-layer": "regions",
-      "layout": {
-        "visibility": "none",
-        "text-field": ["get", "name_ru"],
-        "text-size": 12,
-        "text-allow-overlap": false
-      },
-      "paint": {
-        "text-color": "#222",
-        "text-halo-color": "#fff",
-        "text-halo-width": 2.0
-      }
-    },
-    {
       "id": "ai-polygon-fill",
       "type": "fill",
       "source": "vectors",

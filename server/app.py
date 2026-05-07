@@ -1,9 +1,8 @@
 """FastAPI-микро-сервер для climatograph и раздачи статических файлов.
 
 Endpoints:
-- GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм) с учётом региона
+- GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм)
 - GET /eras                          → список эпох из catalog/eras.yaml
-- GET /regions                       → список регионов
 - GET /pmtiles/{name}                → раздача PMTiles (с поддержкой Range)
 - GET /                              → web/index.html
 - GET /{path:path}                   → статика из web/
@@ -22,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, shape  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "web"
@@ -35,7 +34,6 @@ CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 CRU_STD_DIR = ROOT / "data" / "processed" / "cru_std"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
-REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 
 app = FastAPI(title="ethno-carty")
 app.add_middleware(
@@ -43,7 +41,6 @@ app.add_middleware(
 )
 
 _TIF_CACHE: dict[Path, xr.DataArray] = {}
-_REGIONS: list[tuple[str, Any]] | None = None
 _BIOMES: list[tuple[dict, Any]] | None = None  # (props, shapely-geom)
 
 
@@ -62,30 +59,6 @@ def _sample(da: xr.DataArray, lat: float, lon: float) -> float | None:
     if np.isnan(f) or f < -1e30:
         return None
     return f
-
-
-def _load_regions() -> list[tuple[str, Any]]:
-    global _REGIONS
-    if _REGIONS is not None:
-        return _REGIONS
-    if not REGIONS_FILE.exists():
-        _REGIONS = []
-        return _REGIONS
-    data = json.loads(REGIONS_FILE.read_text())
-    _REGIONS = [
-        (f["properties"]["region_id"], shape(f["geometry"]))
-        for f in data.get("features", [])
-        if f.get("properties", {}).get("region_id")
-    ]
-    return _REGIONS
-
-
-def _region_at(lon: float, lat: float) -> str:
-    p = Point(lon, lat)
-    for rid, geom in _load_regions():
-        if geom.contains(p):
-            return rid
-    return ""
 
 
 def _load_biomes() -> list[tuple[dict, Any]]:
@@ -123,16 +96,8 @@ def _biome_at(lon: float, lat: float) -> dict | None:
     return None
 
 
-def _resolve_era_dates(era: dict, region_id: str) -> dict:
-    """Берёт региональные даты из era.regional_dates если есть, иначе глобальные."""
-    rd = (era.get("regional_dates") or {}).get(region_id)
-    if rd:
-        return {
-            "date_start": rd.get("date_start", era.get("date_start")),
-            "date_end": rd.get("date_end", era.get("date_end")),
-            "climate_slice_bp": rd.get("climate_slice_bp", era.get("climate_slice_bp")),
-            "is_regional": True,
-        }
+def _resolve_era_dates(era: dict) -> dict:
+    """Глобальные даты эпохи (макрозоны удалены, regional_dates больше не используются)."""
     return {
         "date_start": era.get("date_start"),
         "date_end": era.get("date_end"),
@@ -168,23 +133,6 @@ def _load_chronologies() -> list[dict[str, Any]]:
             }
         ]
     return []
-
-
-@app.get("/regions")
-def get_regions() -> list[dict[str, Any]]:
-    if not REGIONS_FILE.exists():
-        return []
-    data = json.loads(REGIONS_FILE.read_text())
-    return [
-        {
-            "region_id": f["properties"]["region_id"],
-            "name_ru": f["properties"].get("name_ru"),
-            "name_en": f["properties"].get("name_en"),
-            "description_ru": f["properties"].get("description_ru"),
-        }
-        for f in data.get("features", [])
-        if f.get("properties", {}).get("region_id")
-    ]
 
 
 # WRB код → имя (Most-Probable WRB taxonomic class в TAXNWRB ISRIC SoilGrids 2017).
@@ -339,10 +287,9 @@ def climatograph(
     if not WORLDCLIM_DIR.exists():
         raise HTTPException(503, "Климатические данные ещё не подготовлены.")
 
-    region_id = _region_at(lon, lat)
     eras_data = yaml.safe_load(ERAS_YAML.read_text())
     era_obj = next((e for e in eras_data if e["id"] == era), None)
-    era_resolved = _resolve_era_dates(era_obj, region_id) if era_obj else {}
+    era_resolved = _resolve_era_dates(era_obj) if era_obj else {}
 
     # Источник данных: WorldClim современный или CHELSA палео-срез.
     used_year_ce: int | None = None
@@ -407,7 +354,6 @@ def climatograph(
             "lat": lat,
             "lon": lon,
             "era": era,
-            "region_id": region_id,
             "era_resolved": era_resolved,
             "source": source_label,
             "year_ce": used_year_ce,

@@ -211,14 +211,12 @@ let currentLayer = 'none';
 let currentChronology = 'russia';
 let chronologies = [];
 let eras = [];
-let regions = [];
 // По умолчанию культурный слой выключен — пользователь открывает блок
 // «Народы и культуры эпохи» и нажимает «Все» / выбирает культуры явно.
 const enabledCultures = new Set();
 let aiPolygonsVisible = false;
 let nomadicVisible = false;
 let maritimeVisible = false;
-let regionsVisible = false;
 let geographyVisible = true;
 let geographyClickable = false;
 let bordersVisible = false;
@@ -348,7 +346,6 @@ const cultureList = document.getElementById('culture-list');
 const showAiPolygons = document.getElementById('show-ai-polygons');
 const showNomadic = document.getElementById('show-nomadic');
 const showMaritime = document.getElementById('show-maritime');
-const showRegions = document.getElementById('show-regions');
 const showGeography = document.getElementById('show-geography');
 const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
@@ -462,16 +459,6 @@ function paleoNearestForEra() {
     if (d < bestDist) { best = i; bestDist = d; }
   }
   return best;
-}
-
-async function loadRegions() {
-  // Регионы загружаются для подписи region_id в попапе поселения и для слоя на карте.
-  try {
-    const res = await fetch('/regions');
-    regions = await res.json();
-  } catch {
-    regions = [];
-  }
 }
 
 function formatYear(y) {
@@ -628,11 +615,6 @@ function applyFilters() {
     if (!map.getLayer(layerId)) continue;
     map.setFilter(layerId, eraFilter);
     map.setLayoutProperty(layerId, 'visibility', maritimeVisible ? 'visible' : 'none');
-  }
-  // Слой регионов
-  for (const lid of ['regions-fill', 'regions-outline', 'regions-labels']) {
-    if (!map.getLayer(lid)) continue;
-    map.setLayoutProperty(lid, 'visibility', regionsVisible ? 'visible' : 'none');
   }
   // Слой современной географии
   const geoLayers = [
@@ -929,10 +911,6 @@ showNomadic.addEventListener('change', () => {
 });
 showMaritime.addEventListener('change', () => {
   maritimeVisible = showMaritime.checked;
-  applyFilters();
-});
-showRegions.addEventListener('change', () => {
-  regionsVisible = showRegions.checked;
   applyFilters();
 });
 showGeography.addEventListener('change', () => {
@@ -1319,7 +1297,6 @@ map.on('click', 'settlements', (e) => {
   const f = e.features[0];
   const p = f.properties;
   const c = colorOf(p.culture_id);
-  const region = regions.find(r => r.region_id === p.region_id);
   const qid = (p.wikidata_qid || '').replace(/[\[\]']/g, '').trim(); // чистим лишние [' '] из старого формата
   const wikiUrl = qid ? `https://www.wikidata.org/wiki/${qid}` : null;
   const html = `
@@ -1656,14 +1633,10 @@ function showClimatograph(data, lat, lng) {
   const fmtInt = (v, unit = '') => v == null ? '—' : `${Math.round(+v)}${unit}`;
   const ctxBox = document.getElementById('climatograph-context');
   if (ctxBox) {
-    const region = (data.region_id && regions.length)
-      ? (regions.find(r => r.region_id === data.region_id) || {}).name_ru
-      : null;
     const biome = data.biome;
     const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
     // Каждый пункт на отдельной строке для быстрого сканирования.
     ctxBox.innerHTML = `
-      ${region ? `<div>📍 ${region}</div>` : ''}
       ${biome ? `<div>🌿 ${biomeRu}</div>` : ''}
       ${biome && biome.eco_name ? `<div>🌳 ${biome.eco_name}</div>` : ''}
       ${data.elevation_m != null ? `<div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря</div>` : ''}
@@ -1873,20 +1846,6 @@ function showClimatograph(data, lat, lng) {
   });
 }
 
-// Попап региона
-map.on('click', 'regions-fill', (e) => {
-  const f = e.features[0];
-  const p = f.properties;
-  const html = `
-    <div class="popup-content">
-      <h3>${p.name_ru || p.region_id}</h3>
-      <div class="meta">${p.region_id}</div>
-      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
-      <div class="ai-warning">⚠ Границы макрозон приближённые, нарисованы Claude.</div>
-    </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-});
-
 // Иконки-стрелки для symbol-on-line layers. Demotiles glyphs не содержат
 // глифов U+2192 (→) / U+25B6 (▶), поэтому стрелки рендерятся через
 // icon-image: каждая иконка — это PNG, нарисованный в canvas из SVG.
@@ -1936,7 +1895,7 @@ async function loadArrowIcons() {
 // 11. Старт
 map.on('load', async () => {
   await loadArrowIcons();
-  await Promise.all([loadChronologies(), loadRegions(), loadTimeAxis()]);
+  await Promise.all([loadChronologies(), loadTimeAxis()]);
   buildCultureList();
   addHeatmapLayers();
   applyFilters();

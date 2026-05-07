@@ -33,7 +33,6 @@ UI боковой панели разделён на три явных блок�
   - Города (scalerank ≤ 4) с подписями для городов > 200 тыс.
   - Горы, плато, низменности, пустыни, тундра, полуострова — полигоны с категорией NE.
   - Подписи стран и пунктирно-красные границы.
-- **Природно-исторические макрозоны** — 9 полигонов (тундра, тайга, лес, лесостепь, степь, Кавказ, Средняя Азия, Внутренняя Азия, Дальний Восток).
 - **Биомы** — RESOLVE Ecoregions 2017 (на основе Olson et al. 2001), 831 экорегион в 14 классах биомов. Опциональный контекстный слой с попапом.
 - **Минералы** — USGS MRDS, 167 тыс. подтверждённых месторождений (Producer/Past Producer/Plant) в 4 категориях: чёрные/цветные/драгоценные/неметаллы.
 - **Рельеф** — GMTED2010 30 arc-sec (USGS): высота над уровнем моря (-500…5000 м, цвет terrain) и крутизна склона (0…30°, magma). Опционально как климатический слой.
@@ -66,7 +65,7 @@ UI боковой панели разделён на три явных блок�
 - `download_wikidata_settlements.py` — SPARQL по эпохам с делением bbox на полосы; кандидаты в `catalog/raw/wikidata_<era>.csv`.
 - `download_osm_historic.py` — Overpass `historic=archaeological_site|fort` по 2D-сетке с fallback на 3 зеркала.
 - `build_pmtiles_raster.py` — climate COG → RGB по colormap → MBTiles → PMTiles.
-- `build_pmtiles_vectors.py` — settlements + cultures + nomadic + regions + geography + osm в один PMTiles (5 source-layers).
+- `build_pmtiles_vectors.py` — settlements + cultures + nomadic + maritime + geography + osm + biomes + minerals + ethnic_groups + murdock + glottolog в один PMTiles (11 source-layers).
 - `build_koppen.py` — реализация классификации Peel et al. 2007 из помесячных T и осадков.
 
 ## Архитектурные решения
@@ -75,7 +74,7 @@ UI боковой панели разделён на три явных блок�
 |---|---|---|
 | Карта | **MapLibre GL JS** | плавный зум, стайлинг, кириллица из demotiles glyphs |
 | Доставка слоёв | **PMTiles** (растры и векторы) | один файл, читается прямо браузером с HTTP Range, без сервера тайлов |
-| Сервер | **FastAPI**, минимально | `/chronologies`, `/regions`, `/climatograph?lat=&lon=&era=`, раздача PMTiles с Range и статики |
+| Сервер | **FastAPI**, минимально | `/chronologies`, `/climatograph?lat=&lon=&era=`, раздача PMTiles с Range и статики |
 | Палеоклимат | **CHELSA-TraCE21k v1.0** (CC0, 30″, шаг 100 лет) | согласованный временной ряд 21k BP → 1990 CE *(в плане, не реализовано)* |
 | Современный климат | **WorldClim 2.1** (30″, baseline 1970–2000) | как якорь для современных эпох |
 | Hillshade подложка | **ESRI World Hillshade** raster tiles + **ESRI World Physical Map** | без локальных данных |
@@ -90,7 +89,6 @@ ethno-carty/
 ├── catalog/
 │   ├── chronologies.yaml          # хронологии (universal, russia, china, iran, central_asia)
 │   ├── eras.yaml                  # legacy alias для universal
-│   ├── regions.geojson            # 9 природно-исторических макрозон
 │   ├── settlements/               # курированные точки поселений (CSV per эпоха)
 │   │   └── era_B_rus_8_10c.csv    # 110 точек: Древняя Русь + соседи
 │   ├── cultures/                  # AI-полигоны культурных ареалов (GeoJSON)
@@ -222,6 +220,6 @@ uv run python scripts/run.py            # → http://localhost:8000/
 ## Известные ограничения
 
 - **AI-полигоны культурных ареалов и кочевых маршрутов** — нарисованы Claude по памяти на основе общих сведений, без сверки с академическими атласами. Точность ±1–2°. Используются как эскиз для разведки; в попапе явно помечены `ai_warning`.
-- **Эпохи в universal-хронологии** одни на всю Северную Евразию — упрощение. Региональные различия (бронза на Кавказе с −3500, в тайге с −1500) учтены только в `eras.yaml.regional_dates`, не используются в фильтрации (раньше использовались, потом убраны как путающие).
+- **Эпохи в universal-хронологии** одни на всю Северную Евразию — упрощение. Региональные различия (бронза на Кавказе с −3500, в тайге с −1500) не учтены в фильтрации.
 - **OSM Historic** не имеет точных датировок у большинства объектов — слой контекстный, не интегрирован в каталог эпох.
 - **Wikidata** возвращает HTTP-ошибки на полосах с большим объёмом (504, EndPointInternalError) — скрипт пропускает с retry, часть точек теряется. Можно перезапускать.
