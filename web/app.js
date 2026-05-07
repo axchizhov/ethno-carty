@@ -945,6 +945,7 @@ paleoSlider?.addEventListener('input', () => {
   }
   updatePaleoYearLabel();
   applyClimateLayer();
+  refreshClimPanel();
 });
 
 // HYDE-слайдер (живёт внутри bg-sub-hyde).
@@ -1020,6 +1021,7 @@ beyerSlider?.addEventListener('input', () => {
   }
   updateBeyerYearLabel();
   applyBeyerLayer();
+  refreshClimPanel();
 });
 beyerSyncCb?.addEventListener('change', () => {
   beyerSyncEra = beyerSyncCb.checked;
@@ -1717,6 +1719,36 @@ map.on('mouseleave', 'ai-polygon-fill', () => map.getCanvas().style.cursor = '')
 
 // 10. Climatograph (двойной клик)
 let climatographChart = null;
+// Последняя точка клика — чтобы перерисовать правую панель при смене слайдера.
+let lastClimPoint = null;
+
+async function refreshClimPanel() {
+  if (!lastClimPoint) return;
+  const cg = document.getElementById('climatograph');
+  if (!cg || cg.style.display === 'none') return;
+  const { lat, lng } = lastClimPoint;
+  try {
+    const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+      ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const beyerReq = (bgLayer === 'paleo_biomes')
+      ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const r = await climReq;
+    if (!r.ok) return;
+    const data = await r.json();
+    data.paleo_bio = await paleoReq;
+    data.beyer = await beyerReq;
+    // Пере-рисовываем только таблицу — графики не трогаем.
+    const ctxBox = document.getElementById('climatograph-context');
+    if (ctxBox) {
+      ctxBox.innerHTML = allLayersRows(data, lat) +
+        `<div style="padding:2px 6px;color:#999;">📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>`;
+      attachCtxRowTooltips(ctxBox);
+    }
+  } catch {}
+}
 map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
@@ -1738,6 +1770,7 @@ map.on('dblclick', async (e) => {
     const data = await r.json();
     data.paleo_bio = await paleoReq;
     data.beyer = await beyerReq;
+    lastClimPoint = { lat, lng };
     showClimatograph(data, lat, lng);
   } catch {
     alert('Климатограф недоступен. Сервер не запущен?');
