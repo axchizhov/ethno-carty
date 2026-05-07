@@ -1,16 +1,17 @@
-"""Glottolog языковые семьи как полигоны через convex-hull.
+"""Glottolog — точки языков (только Points; полигоны не пробуются).
 
 Glottolog (Hammarström, Forkel, Haspelmath et al.) — глобальный
 лингвистический каталог: ~27 тыс. языков/семей/диалектов с координатами.
 Лицензия CC-BY 4.0.
 
-Семьи как полигоны Glottolog не публикует — у каждого языка только
-точечные координаты. Мы вычисляем convex-hull для каждой семьи,
-содержащей ≥3 языка. Это даёт ~150 полигонов покрывающих ареалы
-крупных лингвистических семей (Indo-European, Sino-Tibetan, Bantu и т. д.).
+Glottolog НЕ публикует полигоны ареалов; только точки на каждый язык.
+Раньше мы пробовали convex-hull по точкам семьи, но для больших
+рассыпанных семей (пиджины, индоевропейские после колониальной
+экспансии) он давал кашу. Теперь оставляем ТОЛЬКО точки.
 
-Производит: data/processed/glottolog_families.geojson — Polygon
-FeatureCollection с family_id, family_name, n_languages.
+Производит: data/processed/glottolog_languages.geojson — Point
+FeatureCollection (~8000 языков) с language_name, family_id,
+family_name, macroarea, is_isolate.
 
 Использование:
     uv run python -m pipelines.download_glottolog
@@ -27,7 +28,7 @@ import typer
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw" / "glottolog"
-PROCESSED = ROOT / "data" / "processed" / "glottolog_families.geojson"
+LANGUAGES_OUT = ROOT / "data" / "processed" / "glottolog_languages.geojson"
 
 URL = "https://raw.githubusercontent.com/glottolog/glottolog-cldf/master/cldf/languages.csv"
 
@@ -47,28 +48,6 @@ def _download(url: str, dst: Path) -> None:
                 f.write(chunk)
 
 
-def _convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]] | None:
-    """Andrew monotone chain. Возвращает CCW-полигон или None если <3 точек."""
-    pts = sorted(set(points))
-    if len(pts) < 3:
-        return None
-
-    def cross(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-
-    lower = []
-    for p in pts:
-        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
-            lower.pop()
-        lower.append(p)
-    upper = []
-    for p in reversed(pts):
-        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
-            upper.pop()
-        upper.append(p)
-    return lower[:-1] + upper[:-1] + [lower[0]]  # замыкаем
-
-
 @app.command()
 def main() -> None:
     raw = RAW_DIR / "languages.csv"
@@ -82,50 +61,37 @@ def main() -> None:
             languoid_name[row["ID"]] = row.get("Name", row["ID"])
             rows.append(row)
 
-    # Группируем точки языков (Level == language) по Family_ID
-    points_by_family: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    lang_features = []
     for row in rows:
         if row.get("Level") != "language":
             continue
-        fam = row.get("Family_ID") or ""
-        if not fam:
-            # Изолят — это сам по себе семья (берём ID языка как family).
-            fam = row["ID"]
         try:
             lat = float(row["Latitude"])
             lon = float(row["Longitude"])
         except (ValueError, TypeError):
             continue
-        points_by_family[fam].append((lon, lat))
-
-    typer.echo(f"  • уникальных семей: {len(points_by_family)}")
-    typer.echo(f"  • с ≥3 языками:    {sum(1 for v in points_by_family.values() if len(v) >= 3)}")
-
-    features = []
-    for fam_id, pts in points_by_family.items():
-        if len(pts) < 3:
-            continue
-        hull = _convex_hull(pts)
-        if not hull:
-            continue
-        fam_name = languoid_name.get(fam_id, fam_id)
-        features.append({
+        fam = row.get("Family_ID") or row["ID"]
+        fam_name = languoid_name.get(fam, fam)
+        lang_features.append({
             "type": "Feature",
-            "geometry": {"type": "Polygon", "coordinates": [[[x, y] for x, y in hull]]},
+            "geometry": {"type": "Point", "coordinates": [lon, lat]},
             "properties": {
-                "family_id": fam_id,
+                "languoid_id": row["ID"],
+                "language_name": row.get("Name") or row["ID"],
+                "family_id": fam,
                 "family_name": fam_name,
-                "n_languages": len(pts),
+                "macroarea": row.get("Macroarea"),
+                "iso": row.get("ISO639P3code"),
+                "is_isolate": (row.get("Is_Isolate") or "").lower() == "true",
                 "data_source": "academic",
                 "source_short": "Glottolog (Hammarström, Forkel, Haspelmath, CC-BY 4.0)",
             },
         })
-
-    PROCESSED.parent.mkdir(parents=True, exist_ok=True)
-    PROCESSED.write_text(
-        json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
+    LANGUAGES_OUT.parent.mkdir(parents=True, exist_ok=True)
+    LANGUAGES_OUT.write_text(
+        json.dumps({"type": "FeatureCollection", "features": lang_features}, ensure_ascii=False)
     )
-    typer.echo(f"  ✓ {PROCESSED.relative_to(ROOT)}  ({PROCESSED.stat().st_size / 1e6:.1f} МБ, {len(features)} полигонов)")
+    typer.echo(f"  ✓ {LANGUAGES_OUT.relative_to(ROOT)}  ({len(lang_features)} точек языков)")
 
 
 if __name__ == "__main__":

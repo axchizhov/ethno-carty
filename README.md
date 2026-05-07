@@ -190,8 +190,7 @@ uv run python scripts/run.py            # → http://localhost:8000/
 | [HYDE 3.3](https://landuse.sites.uu.nl/hyde-project/) | историч. население / пахоты / пастбища (Klein Goldewijk) | CC-BY-NC-SA 4.0 |
 | [GeoEPR-2021](https://growup.ethz.ch/) | ~600 политически значимых этн. групп со статусом EPR (Cederman et al., ETH Zürich) | CC-BY-NC |
 | [Murdock 1967 Ethnographic Atlas](https://github.com/D-PLACE/dplace-data) | 1291 общество, 6 макрорегионов (Africa / Circum-Mediterranean / East Eurasia / Insular Pacific / N. America / S. America) | CC0 |
-| [Glottolog](https://glottolog.org/) | ~185 полигонов языковых семей (convex hulls по точкам языков) | CC-BY 4.0 |
-| Wallace / Olson 2001 биогеогр. царства | 8 царств (Палеарктика, Неарктика, Афротропика, Индомалай, Океания, Австралазия, Неотропика, Антарктика) — dissolve REALM-поля из RESOLVE | CC-BY 4.0 |
+| [Glottolog](https://glottolog.org/) | 8 тыс. точек языков + 156 полигонов компактных семей (convex hulls с фильтром по диаметру ≤3500 км) | CC-BY 4.0 |
 | [Wikidata SPARQL](https://query.wikidata.org/) | поселения и города | CC0 |
 | [OpenStreetMap (Overpass)](https://overpass-api.de/) | archaeological_site, fort | ODbL |
 | [ESRI World Hillshade / Physical](https://services.arcgisonline.com/) | подложка рельефа | свободно для нон-комм |

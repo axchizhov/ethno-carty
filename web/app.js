@@ -228,7 +228,6 @@ let mineralsVisible = false;
 let ethnicGroupsVisible = false;
 let murdockVisible = false;
 let glottologVisible = false;
-let wallaceVisible = false;
 let hydeVisible = false;
 let paleoMode = false;
 let paleoSyncEra = true;
@@ -359,7 +358,6 @@ const showMinerals = document.getElementById('show-minerals');
 const showEthnicGroups = document.getElementById('show-ethnic-groups');
 const showMurdock = document.getElementById('show-murdock');
 const showGlottolog = document.getElementById('show-glottolog');
-const showWallace = document.getElementById('show-wallace');
 const showHyde = document.getElementById('show-hyde');
 const hydeVarSelect = document.getElementById('hyde-var');
 
@@ -1022,57 +1020,33 @@ showMurdock.addEventListener('change', () => {
 
 showGlottolog.addEventListener('change', () => {
   glottologVisible = showGlottolog.checked;
-  for (const lid of ['glottolog-families-fill', 'glottolog-families-line']) {
-    if (map.getLayer(lid)) {
-      map.setLayoutProperty(lid, 'visibility', glottologVisible ? 'visible' : 'none');
-    }
+  if (map.getLayer('glottolog-languages')) {
+    map.setLayoutProperty('glottolog-languages', 'visibility', glottologVisible ? 'visible' : 'none');
   }
+  const legend = document.getElementById('glottolog-legend');
+  if (legend) legend.style.display = glottologVisible ? 'block' : 'none';
 });
 
-showWallace.addEventListener('change', () => {
-  wallaceVisible = showWallace.checked;
-  for (const lid of ['wallace-realms-fill', 'wallace-realms-line']) {
-    if (map.getLayer(lid)) {
-      map.setLayoutProperty(lid, 'visibility', wallaceVisible ? 'visible' : 'none');
-    }
-  }
-});
-
-map.on('click', 'glottolog-families-fill', (e) => {
+map.on('click', 'glottolog-languages', (e) => {
   if (!glottologVisible) return;
   const f = e.features[0];
   const p = f.properties || {};
   const html = `
     <div class="popup-content">
-      <h3>Языковая семья: ${p.family_name || p.family_id} <span class="ds-badge ds-real" title="Glottolog">📖</span></h3>
-      <div class="meta">${p.n_languages} языков (точек данных)</div>
-      <div class="meta">family_id: <a href="https://glottolog.org/resource/languoid/id/${p.family_id}" target="_blank">${p.family_id}</a></div>
-      <div class="ai-warning">⚠ Полигон — convex hull вокруг точечных координат языков. Не отражает реальные ареалы.</div>
-      <div class="source">Glottolog (Hammarström et al.), CC-BY 4.0.</div>
+      <h3>${p.language_name || p.languoid_id} <span class="ds-badge ds-real" title="Glottolog">📖</span></h3>
+      <div class="meta">Семья: ${p.family_name || p.family_id || '(изолят)'}</div>
+      <div class="meta">Macroarea: ${p.macroarea || '—'}</div>
+      ${p.iso ? `<div class="meta">ISO 639-3: ${p.iso}</div>` : ''}
+      ${p.is_isolate === 'true' || p.is_isolate === true ? '<div class="meta"><em>языковой изолят</em></div>' : ''}
+      <div class="source"><a href="https://glottolog.org/resource/languoid/id/${p.languoid_id}" target="_blank">Открыть в Glottolog →</a></div>
+      <div class="source">Hammarström, Forkel, Haspelmath et al. CC-BY 4.0.</div>
     </div>`;
   new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
 });
-map.on('mouseenter', 'glottolog-families-fill', () => {
+map.on('mouseenter', 'glottolog-languages', () => {
   if (glottologVisible) map.getCanvas().style.cursor = 'pointer';
 });
-map.on('mouseleave', 'glottolog-families-fill', () => map.getCanvas().style.cursor = '');
-
-map.on('click', 'wallace-realms-fill', (e) => {
-  if (!wallaceVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
-  const html = `
-    <div class="popup-content">
-      <h3>${p.realm_name || p.realm_code} <span class="ds-badge ds-real" title="Wallace 1876 / Olson 2001">📖</span></h3>
-      <div class="meta">Биогеографическое царство (${p.n_ecoregions} экорегионов)</div>
-      <div class="source">Wallace 1876 / Olson et al. 2001 (через RESOLVE 2017, CC-BY 4.0).</div>
-    </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-});
-map.on('mouseenter', 'wallace-realms-fill', () => {
-  if (wallaceVisible) map.getCanvas().style.cursor = 'help';
-});
-map.on('mouseleave', 'wallace-realms-fill', () => map.getCanvas().style.cursor = '');
+map.on('mouseleave', 'glottolog-languages', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'murdock', (e) => {
   if (!murdockVisible) return;
