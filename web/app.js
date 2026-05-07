@@ -1632,13 +1632,19 @@ map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
   try {
-    const yearParam = (bgLayer === 'paleo' && paleoYearCe !== 1990) ? `&year_ce=${paleoYearCe}` : '';
-    const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}${yearParam}`);
+    // Климатограф всегда из WorldClim (современный) — для стабильности UI.
+    // Параллельно тянем палео-bio в точке, если активен палео-режим.
+    const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+      ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const r = await climReq;
     if (!r.ok) {
       alert('Климатограф недоступен (сервер вернул ' + r.status + ').');
       return;
     }
     const data = await r.json();
+    data.paleo_bio = await paleoReq;
     showClimatograph(data, lat, lng);
   } catch {
     alert('Климатограф недоступен. Сервер не запущен?');
@@ -1964,6 +1970,10 @@ function allLayersRows(data, lat) {
       pCV = 100 * std / mean;
     }
   }
+  // Палео-bio: 4 переменные в той же точке для другого среза времени.
+  const pb = data.paleo_bio || null;
+  const paleoOn = !!pb;
+  const paleoYr = pb && pb.year_ce != null ? pb.year_ce : null;
   const sections = [
     { title: 'биом', rows: [
       { key: 'biomes',             icon: '🌿', label: 'тип',           value: biomeRu },
@@ -1971,18 +1981,26 @@ function allLayersRows(data, lat) {
     ]},
     { title: 'температура', rows: [
       { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
-      { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
+      { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null,
+        paleo: pb && pb.bio_1 != null ? fmt(pb.bio_1, 1, ' °C') : null },
       { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',        value: t.length ? fmt(t[0], 1, ' °C') : null },
       { key: 'climate:tavg_07',    icon: '☀',  label: 'июль',          value: t.length ? fmt(t[6], 1, ' °C') : null },
       { key: 'climate:bio_7',      icon: '↕',  label: 'размах',        value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
+      { key: 'climate:bio_4',      icon: '〰', label: 'сезонность T',   value: null,
+        paleo: pb && pb.bio_4 != null ? fmtInt(pb.bio_4) : null,
+        // bio_4 не показываем для современного — в чипах его нет, поэтому
+        // строку оставляем только когда есть палео-значение.
+        skipIfNoPaleo: true },
       { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период', value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
     ]},
     { title: 'осадки', rows: [
-      { key: 'climate:bio_12',     icon: '💧', label: '∑ за год',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
+      { key: 'climate:bio_12',     icon: '💧', label: '∑ за год',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null,
+        paleo: pb && pb.bio_12 != null ? fmtInt(pb.bio_12, ' мм') : null },
       { key: 'climate:prec_07',    icon: '🌧', label: 'июль',          value: p.length ? fmtInt(p[6], ' мм') : null },
       { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',    value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
       { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',    value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
-      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность',     value: pCV != null ? fmtInt(pCV, ' %') : null },
+      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность P',   value: pCV != null ? fmtInt(pCV, ' %') : null,
+        paleo: pb && pb.bio_15 != null ? fmtInt(pb.bio_15, ' %') : null },
       { key: 'climate:aridity',    icon: '💨', label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
     ]},
     { title: 'рельеф · почва', rows: [
@@ -1998,18 +2016,38 @@ function allLayersRows(data, lat) {
     : null;
 
   // table-layout:fixed + colgroup → колонки не двигаются при смене значений.
+  // В палео-режиме добавляется 4-я колонка с палео-значением.
+  const ncol = paleoOn ? 4 : 3;
   let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;">';
-  html += '<colgroup>' +
-          '<col style="width:22px">' +     // иконка
-          '<col style="width:108px">' +    // лейбл (фикс. ширина)
-          '<col>' +                         // значение (остальное)
-          '</colgroup>';
+  if (paleoOn) {
+    html += '<colgroup>' +
+            '<col style="width:22px">' +
+            '<col style="width:88px">' +
+            '<col>' +
+            '<col>' +
+            '</colgroup>';
+  } else {
+    html += '<colgroup>' +
+            '<col style="width:22px">' +
+            '<col style="width:108px">' +
+            '<col>' +
+            '</colgroup>';
+  }
+  if (paleoOn) {
+    const yrLabel = paleoYr != null
+      ? (paleoYr < 0 ? `${-paleoYr} BCE` : `${paleoYr} CE`)
+      : 'палео';
+    html += `<tr><td></td><td></td>` +
+            `<td style="padding:0 0 2px;color:#888;font-size:10px;">сейчас</td>` +
+            `<td style="padding:0 0 2px;color:#7eb8ff;font-size:10px;">${yrLabel}</td></tr>`;
+  }
   let firstSection = true;
   for (const sec of sections) {
     const headerBorder = firstSection ? '' : 'border-top:1px solid #3a3a3a;';
-    html += `<tr><th colspan="3" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:8px 0 2px;font-weight:600;${headerBorder}">${sec.title}</th></tr>`;
+    html += `<tr><th colspan="${ncol}" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:8px 0 2px;font-weight:600;${headerBorder}">${sec.title}</th></tr>`;
     firstSection = false;
     for (const r of sec.rows) {
+      if (r.skipIfNoPaleo && !(paleoOn && r.paleo != null)) continue;
       const isActive = r.key === activeKey;
       const rowDivider = 'border-bottom:1px solid rgba(255,255,255,0.04);';
       const trStyle = isActive
@@ -2019,11 +2057,18 @@ function allLayersRows(data, lat) {
       const valColor = isActive ? '#fff' : '#e6e6e6';
       const valWeight = isActive ? 600 : 400;
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
-      html += `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
-              `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
-              `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>` +
-              `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>` +
-              `</tr>`;
+      let row = `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
+                `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
+                `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>` +
+                `<td style="padding:2px 4px 2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
+      if (paleoOn) {
+        const pVal = r.paleo != null
+          ? `<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span>`
+          : '<span style="color:#555;">—</span>';
+        row += `<td style="padding:2px 0;text-align:left;word-break:break-word;">${pVal}</td>`;
+      }
+      row += `</tr>`;
+      html += row;
     }
   }
   html += '</table>';

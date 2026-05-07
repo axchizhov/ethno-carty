@@ -376,6 +376,36 @@ def climatograph(
     )
 
 
+@app.get("/paleo_bio")
+def paleo_bio(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_ce: int = Query(...),
+) -> JSONResponse:
+    """Сэмпл четырёх палео-bio переменных в точке для сравнения с современными.
+    Округляет year_ce до ближайшего стопа TIME_AXIS."""
+    from pipelines.time_axis import nearest_stop
+    nearest_year, _ = nearest_stop(year_ce)
+    folder = CHELSA_PALEO_DIR / str(nearest_year)
+    files = {
+        "bio_1":  "bio01.tif",
+        "bio_4":  "bio04.tif",
+        "bio_12": "bio12.tif",
+        "bio_15": "bio15.tif",
+    }
+    out: dict[str, Any] = {"year_ce": nearest_year}
+    for name, fname in files.items():
+        path = folder / fname
+        if not path.exists():
+            out[name] = None
+            continue
+        try:
+            out[name] = _sample(_open_tif(path), lat, lon)
+        except Exception:
+            out[name] = None
+    return JSONResponse(out)
+
+
 @app.get("/time_axis")
 def time_axis() -> JSONResponse:
     """Список 15 дискретных стопов ([year_ce, timestep, human_label, has_data])
