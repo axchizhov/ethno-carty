@@ -383,7 +383,14 @@ def time_axis() -> JSONResponse:
     from pipelines.time_axis import TIME_AXIS, year_ce_to_human
     out = []
     for year_ce, timestep in TIME_AXIS:
-        has_data = (CHELSA_PALEO_DIR / str(year_ce) / "tas_01.tif").exists()
+        # has_data == «есть хоть один палео-bio PMTiles» (для UI-слайдера достаточно).
+        # Полный климатограф требует tas/pr — отдельная проверка не нужна
+        # на этом эндпойнте: если пользователь кликнет 2× по карте без
+        # tas/pr, /climatograph вернёт 503 и фронт покажет ошибку.
+        has_data = year_ce == 1990 or any(
+            (PMTILES_DIR / f"{var}_paleo_{year_ce}.pmtiles").exists()
+            for var in ("bio_1", "bio_4", "bio_12", "bio_15")
+        )
         out.append({
             "year_ce": year_ce,
             "timestep": timestep,
