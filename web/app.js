@@ -1626,6 +1626,38 @@ function showClimatograph(data, lat, lng) {
   }
   const COLOR_T = CLIM_COLOR_T;
   const COLOR_P = CLIM_COLOR_P;
+  // Усы P±σ поверх осадков (классические error-bars).
+  const precipErrorBars = {
+    id: 'precipErrorBars',
+    afterDatasetsDraw(chart) {
+      if (!data.p_std || !data.p_std.some(v => v != null)) return;
+      const ds = chart.data.datasets.find(d => d.label === 'Осадки');
+      if (!ds) return;
+      const idx = chart.data.datasets.indexOf(ds);
+      const meta = chart.getDatasetMeta(idx);
+      const yScale = chart.scales[ds.yAxisID];
+      const c = chart.ctx;
+      c.save();
+      c.strokeStyle = 'rgba(140,180,255,0.85)';
+      c.lineWidth = 1.4;
+      const cap = 4;  // длина горизонтальной засечки
+      meta.data.forEach((bar, i) => {
+        const v = ds.data[i];
+        const std = data.p_std[i];
+        if (v == null || std == null) return;
+        const x = bar.x;
+        const yTop = yScale.getPixelForValue(v + std);
+        const yBot = yScale.getPixelForValue(Math.max(v - std, 0));
+        c.beginPath();
+        c.moveTo(x, yTop); c.lineTo(x, yBot);
+        c.moveTo(x - cap, yTop); c.lineTo(x + cap, yTop);
+        c.moveTo(x - cap, yBot); c.lineTo(x + cap, yBot);
+        c.stroke();
+      });
+      c.restore();
+    },
+  };
+
   // Подписи значений T над точками
   const tempLabels = {
     id: 'tempLabels',
@@ -1663,20 +1695,8 @@ function showClimatograph(data, lat, lng) {
           yAxisID: 'p',
           order: 2,
         },
-        // Полупрозрачные «error-bar» осадков mean ± σ через bar второго порядка
-        ...(data.p_std && data.p_std.some(v => v != null) ? [{
-          type: 'bar',
-          label: 'P ± σ',
-          data: data.p_mm.map((v, i) => v != null && data.p_std[i] != null ? 2 * data.p_std[i] : null),
-          base: data.p_mm.map((v, i) => v != null && data.p_std[i] != null ? v - data.p_std[i] : null),
-          backgroundColor: 'rgba(100,143,255,0.20)',
-          borderColor: 'rgba(100,143,255,0.50)',
-          borderWidth: 1,
-          yAxisID: 'p',
-          order: 3,
-          barPercentage: 0.40,
-          categoryPercentage: 1.0,
-        }] : []),
+        // P±σ рисуется кастомным плагином `precipErrorBars` ниже
+        // (классические усы с засечками поверх каждого bar).
         // T-band mean ± σ как заштрихованная зона
         ...(data.t_std && data.t_std.some(v => v != null) ? [{
           type: 'line',
@@ -1763,8 +1783,8 @@ function showClimatograph(data, lat, lng) {
         tooltip: {
           mode: 'index',
           intersect: false,
-          // Служебные датасеты T±σ и P±σ — band/error-bars; в tooltip
-          // показываем только основные T и P, добавляя «±σ» в текст.
+          // Служебные датасеты T±σ — band; в tooltip только Темп и
+          // Осадки. ±σ добавляется в текст label-callback'ом.
           filter: (item) => {
             const lbl = item.dataset.label;
             return lbl === 'Температура' || lbl === 'Осадки';
@@ -1782,7 +1802,7 @@ function showClimatograph(data, lat, lng) {
         },
       },
     },
-    plugins: [tempLabels],
+    plugins: [tempLabels, precipErrorBars],
   });
 }
 
