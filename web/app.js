@@ -1763,11 +1763,20 @@ function showClimatograph(data, lat, lng) {
         tooltip: {
           mode: 'index',
           intersect: false,
+          // Служебные датасеты T±σ и P±σ — band/error-bars; в tooltip
+          // показываем только основные T и P, добавляя «±σ» в текст.
+          filter: (item) => {
+            const lbl = item.dataset.label;
+            return lbl === 'Температура' || lbl === 'Осадки';
+          },
           callbacks: {
             label: (ctx) => {
+              const i = ctx.dataIndex;
               const v = ctx.parsed.y;
               const unit = ctx.dataset.yAxisID === 't' ? ' °C' : ' мм';
-              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1)) + unit;
+              const stdArr = ctx.dataset.yAxisID === 't' ? data.t_std : data.p_std;
+              const std = (stdArr && stdArr[i] != null) ? ` ±${stdArr[i].toFixed(1)}` : '';
+              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1)) + std + unit;
             },
           },
         },
