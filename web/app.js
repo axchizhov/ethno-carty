@@ -1615,8 +1615,7 @@ function highlightBiome(ecoName) {
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
   el.style.display = 'block';
-  document.getElementById('climatograph-title').textContent =
-    `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  document.getElementById('climatograph-title').textContent = 'Климат в точке';
   // Подсветка экорегиона на карте.
   highlightBiome(data.biome ? data.biome.eco_name : null);
   // Сводная панель: регион, биом, рельеф, почва, био-индексы (берём из
@@ -1630,19 +1629,18 @@ function showClimatograph(data, lat, lng) {
       : null;
     const biome = data.biome;
     const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
+    // Каждый пункт на отдельной строке для быстрого сканирования.
     ctxBox.innerHTML = `
       ${region ? `<div>📍 ${region}</div>` : ''}
-      ${biome ? `<div>🌿 ${biomeRu}${biome.eco_name ? ` <span style="color:#888;">— ${biome.eco_name}</span>` : ''}</div>` : ''}
-      <div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
+      ${biome ? `<div>🌿 ${biomeRu}</div>` : ''}
+      ${biome && biome.eco_name ? `<div style="color:#888;padding-left:18px;">${biome.eco_name}</div>` : ''}
+      ${data.elevation_m != null ? `<div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря</div>` : ''}
+      ${data.slope_deg != null ? `<div>📐 склон ${fmt(data.slope_deg)}°</div>` : ''}
       ${data.soil_name
         ? `<div>🧱 почва: ${data.soil_name}</div>`
         : (data.soil_code != null ? `<div>🧱 почва: WRB-код ${data.soil_code}</div>` : '')}
-      <div>
-        bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}
-        ${data.gdd_10 != null ? ` · GDD<sub>10</sub> ${fmtInt(data.gdd_10)}` : ''}
-        ${data.aridity != null ? ` · P/PET ${fmt(data.aridity, 2)}` : ''}
-        ${data.veg_days != null ? ` · вегетация ${fmtInt(data.veg_days, ' дн.')}` : ''}
-      </div>
+      ${data.bio_1 != null ? `<div>🌡 bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}${data.veg_days != null ? ` · вегетация ${fmtInt(data.veg_days, ' дн.')}` : ''}</div>` : ''}
+      <div style="margin-top:6px;font-size:11px;color:#888;">📌 ${lat.toFixed(2)}°, ${lng.toFixed(2)}°</div>
     `;
   }
   document.getElementById('climatograph-source').textContent = data.source || '';
