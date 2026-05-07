@@ -705,10 +705,10 @@
       "type": "circle",
       "source": "vectors",
       "source-layer": "glottolog_languages",
-      "minzoom": 2,
+      "minzoom": 1,
       "layout": { "visibility": "none" },
       "paint": {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 1.6, 5, 2.6, 8, 4],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.0, 4, 5.0, 7, 7.5, 10, 10],
         "circle-color": [
           "match", ["get", "macroarea"],
           "Africa",      "#e8a23a",
@@ -719,9 +719,9 @@
           "South America","#e67e22",
           "#888"
         ],
-        "circle-stroke-color": "#1a1a1a",
-        "circle-stroke-width": 0.4,
-        "circle-opacity": 0.85
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 0.8,
+        "circle-opacity": 0.95
       }
     },
     {
