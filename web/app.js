@@ -250,7 +250,7 @@ const map = new maplibregl.Map({
   style: './style.json',
   center: [40, 58],
   zoom: 3.5,
-  maxZoom: 10,
+  maxZoom: 18,
   minZoom: 1,
   hash: true,
 });
