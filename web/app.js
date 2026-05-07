@@ -1639,8 +1639,10 @@ function showClimatograph(data, lat, lng) {
       ${data.soil_name
         ? `<div>🧱 почва: ${data.soil_name}</div>`
         : (data.soil_code != null ? `<div>🧱 почва: WRB-код ${data.soil_code}</div>` : '')}
-      ${data.bio_1 != null ? `<div>🌡 bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}${data.veg_days != null ? ` · вегетация ${fmtInt(data.veg_days, ' дн.')}` : ''}</div>` : ''}
-      <div style="margin-top:6px;font-size:11px;color:#888;">📌 ${lat.toFixed(2)}°, ${lng.toFixed(2)}°</div>
+      ${data.bio_1 != null ? `<div>🌡 ср. годовая T: ${fmt(data.bio_1)}°C</div>` : ''}
+      ${data.bio_12 != null ? `<div>💧 годовые осадки: ${fmtInt(data.bio_12, ' мм')}</div>` : ''}
+      ${data.veg_days != null ? `<div>🌱 вегетац. период: ${fmtInt(data.veg_days, ' дн.')}</div>` : ''}
+      <div>📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>
     `;
   }
   document.getElementById('climatograph-source').textContent = data.source || '';
