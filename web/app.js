@@ -211,7 +211,7 @@ let hydeYearIdx = 8;       // индекс в HYDE_YEARS (8 = 2000 CE по ум�
 let hydeSyncEra = true;    // снимается, когда пользователь двигает слайдер вручную
 // Переменные, валидные для палео-подложки (есть pmtiles в bio_*_paleo_<year>.pmtiles).
 const PALEO_VARS = new Set(['bio_1', 'bio_4', 'bio_12', 'bio_15']);
-// Все климатические переменные — порядок задаёт навигацию ↑↓ по чипам.
+// Все климатические переменные — порядок задаёт валидность для bgLayer='climate'.
 const CLIMATE_VARS = [
   'koppen',
   'bio_1', 'tavg_01', 'tavg_07', 'bio_4', 'bio_7',
@@ -219,6 +219,29 @@ const CLIMATE_VARS = [
   'veg_days', 'aridity',
   'elevation', 'slope',
   'soiltype',
+];
+
+// Порядок чипов в block 1 для навигации ↑↓ — соответствует визуальному порядку.
+// «нет» исключён (выход из режима подложки), палео/HYDE — отдельные radio в block 2.
+const BG_CHIP_ORDER = [
+  { bg: 'climate', var: 'koppen' },
+  { bg: 'biomes' },
+  { bg: 'ethnic' },
+  { bg: 'climate', var: 'bio_1' },
+  { bg: 'climate', var: 'tavg_01' },
+  { bg: 'climate', var: 'tavg_07' },
+  { bg: 'climate', var: 'bio_4' },
+  { bg: 'climate', var: 'bio_7' },
+  { bg: 'climate', var: 'bio_12' },
+  { bg: 'climate', var: 'prec_07' },
+  { bg: 'climate', var: 'bio_13' },
+  { bg: 'climate', var: 'bio_14' },
+  { bg: 'climate', var: 'bio_15' },
+  { bg: 'climate', var: 'veg_days' },
+  { bg: 'climate', var: 'aridity' },
+  { bg: 'climate', var: 'elevation' },
+  { bg: 'climate', var: 'slope' },
+  { bg: 'climate', var: 'soiltype' },
 ];
 
 // HYDE 3.3 годы и формат имён файлов: hyde_<var>_<label>.pmtiles
@@ -907,19 +930,22 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    if (bgLayer !== 'climate') return;
-    const idx = CLIMATE_VARS.indexOf(currentLayer);
+    // ↑↓ ходит по чипам block 1 (climate-vars + biomes + ethnic).
+    // Активен только когда уже выбрана подложка из block 1.
+    if (!['climate', 'biomes', 'ethnic'].includes(bgLayer)) return;
+    const idx = BG_CHIP_ORDER.findIndex(c =>
+      c.bg === bgLayer && (c.var === undefined || c.var === currentLayer)
+    );
     if (idx < 0) return;
     const next = e.key === 'ArrowUp'
       ? Math.max(0, idx - 1)
-      : Math.min(CLIMATE_VARS.length - 1, idx + 1);
+      : Math.min(BG_CHIP_ORDER.length - 1, idx + 1);
     if (next === idx) return;
-    currentLayer = CLIMATE_VARS[next];
-    document.getElementById('koppen-legend').style.display =
-      currentLayer === 'koppen' ? 'block' : 'none';
+    const target = BG_CHIP_ORDER[next];
+    bgLayer = target.bg;
+    if (target.var) currentLayer = target.var;
     updateLayerDesc();
-    applyClimateLayer();
-    updateChipActive();
+    applyBgLayer();
     e.preventDefault();
     return;
   }
