@@ -2016,9 +2016,9 @@ function allLayersRows(data, lat) {
       const valWeight = isActive ? 600 : 400;
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
       html += `<tr style="${trStyle}">` +
-              `<td style="padding:2px 4px 2px 8px;width:18px;text-align:center;opacity:0.85;">${r.icon || ''}</td>` +
-              `<td style="padding:2px 6px 2px 0;color:${lblColor};white-space:nowrap;">${r.label}</td>` +
-              `<td style="padding:2px 4px;color:${valColor};font-weight:${valWeight};">${valText}</td>` +
+              `<td style="padding:2px 6px 2px 0;width:18px;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
+              `<td style="padding:2px 8px 2px 0;color:${lblColor};white-space:nowrap;text-align:left;">${r.label}</td>` +
+              `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;">${valText}</td>` +
               `</tr>`;
     }
   }
