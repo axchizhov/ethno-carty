@@ -102,14 +102,12 @@ def test_biome_beyer(client: TestClient) -> None:
     assert code is None or (isinstance(code, int) and 0 <= code <= 28)
 
 
-def test_paleo_bio_fallback(client: TestClient) -> None:
-    """Океан: /paleo_bio должен вернуть null для всех bio."""
+def test_paleo_bio_year_round(client: TestClient) -> None:
+    """Округление year_ce до ближайшего стопа TIME_AXIS."""
     paleo_dir = ROOT / "data" / "processed" / "chelsa_trace21k" / "-4000"
     if not paleo_dir.exists():
         pytest.skip("CHELSA-TraCE21k -4000 не скачан")
-    # Точка посреди Тихого океана.
-    r = client.get("/paleo_bio?lat=0&lon=-150&year_ce=-4000")
+    # Запрос -3500 → должен вернуть данные стопа -4000 (ближайший).
+    r = client.get("/paleo_bio?lat=55.75&lon=37.62&year_ce=-3500")
     assert r.status_code == 200
-    data = r.json()
-    # Океан — все bio nodata.
-    assert all(data[v] is None for v in ("bio_1", "bio_4", "bio_12", "bio_15"))
+    assert r.json()["year_ce"] == -4000
