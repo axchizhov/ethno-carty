@@ -1839,75 +1839,146 @@ function highlightBiome(ecoName) {
   }
 }
 
-// Значение активной подложки в выбранной точке — первой строкой в правой панели.
-// Отрисовывает плашку с выделением; пустая строка, если нет активной подложки
-// или для подложки данных нет (HYDE-точка не считается на сервере).
-function activeLayerRow(data) {
+// Кеппен-Гейгер классификация в точке (порт _classify_koppen из build_koppen.py).
+// Принимает 12 значений T (°C) и P (мм) и широту; возвращает {code, label}.
+const KOPPEN_TABLE = {
+  1: 'Af', 2: 'Am', 3: 'Aw', 4: 'As',
+  5: 'BWh', 6: 'BWk', 7: 'BSh', 8: 'BSk',
+  9: 'Csa', 10: 'Csb', 11: 'Csc',
+  12: 'Cwa', 13: 'Cwb', 14: 'Cwc',
+  15: 'Cfa', 16: 'Cfb', 17: 'Cfc',
+  18: 'Dsa', 19: 'Dsb', 20: 'Dsc', 21: 'Dsd',
+  22: 'Dwa', 23: 'Dwb', 24: 'Dwc', 25: 'Dwd',
+  26: 'Dfa', 27: 'Dfb', 28: 'Dfc', 29: 'Dfd',
+  30: 'ET', 31: 'EF',
+};
+function classifyKoppen(t, p, lat) {
+  if (!t || !p || t.length !== 12 || p.length !== 12) return null;
+  if (t.some(v => v == null) || p.some(v => v == null)) return null;
+  const tMin = Math.min(...t), tMax = Math.max(...t);
+  const tAvg = t.reduce((a, b) => a + b, 0) / 12;
+  const nT10 = t.filter(v => v >= 10).length;
+  const pYear = p.reduce((a, b) => a + b, 0);
+  const pMin = Math.min(...p);
+  // Лето: апр-сен (m=3..8) для С.П., иначе наоборот.
+  const summerMask = [];
+  for (let m = 0; m < 12; m++) {
+    const inAprSep = m >= 3 && m <= 8;
+    summerMask.push(lat >= 0 ? inAprSep : !inAprSep);
+  }
+  let pSummer = 0, pWinter = 0;
+  let pSummerMin = Infinity, pWinterMin = Infinity;
+  let pSummerMax = -Infinity, pWinterMax = -Infinity;
+  for (let m = 0; m < 12; m++) {
+    if (summerMask[m]) {
+      pSummer += p[m];
+      pSummerMin = Math.min(pSummerMin, p[m]);
+      pSummerMax = Math.max(pSummerMax, p[m]);
+    } else {
+      pWinter += p[m];
+      pWinterMin = Math.min(pWinterMin, p[m]);
+      pWinterMax = Math.max(pWinterMax, p[m]);
+    }
+  }
+  const summerShare = pYear > 0 ? pSummer / pYear : 0;
+  const pThresh = summerShare >= 0.7 ? 20 * tAvg + 280
+                : summerShare <= 0.3 ? 20 * tAvg
+                                     : 20 * tAvg + 140;
+  let code = 0;
+  // B (сухой) — первым
+  if (pYear < pThresh) {
+    const isBW = pYear < 0.5 * pThresh;
+    const isH = tAvg >= 18;
+    code = isBW ? (isH ? 5 : 6) : (isH ? 7 : 8);
+  }
+  // A (тропический)
+  else if (tMin >= 18) {
+    if (pMin >= 60) code = 1;                                   // Af
+    else if (pMin >= 100 - pYear / 25) code = 2;                // Am
+    else if (pWinterMin < pSummerMin) code = 3;                 // Aw
+    else code = 4;                                              // As
+  }
+  // C (умеренный)
+  else if (tMin > -3 && tMin < 18 && tMax >= 10) {
+    const isCs = pSummerMin < 30 && pSummerMin < pWinterMax / 3;
+    const isCw = !isCs && pSummerMax >= 10 * pWinterMin;
+    const a = tMax >= 22, b = !a && nT10 >= 4, c = !a && !b;
+    if (isCs) code = a ? 9 : (b ? 10 : 11);
+    else if (isCw) code = a ? 12 : (b ? 13 : 14);
+    else code = a ? 15 : (b ? 16 : 17);
+  }
+  // D (континентальный)
+  else if (tMin <= -3 && tMax >= 10) {
+    const isDs = pSummerMin < 30 && pSummerMin < pWinterMax / 3;
+    const isDw = !isDs && pSummerMax >= 10 * pWinterMin;
+    const a = tMax >= 22, b = !a && nT10 >= 4, c = !a && !b;
+    const d = tMin < -38;
+    if (isDs) code = d ? 21 : (a ? 18 : (b ? 19 : 20));
+    else if (isDw) code = d ? 25 : (a ? 22 : (b ? 23 : 24));
+    else code = d ? 29 : (a ? 26 : (b ? 27 : 28));
+  }
+  // E (полярный)
+  else if (tMax < 10) code = tMax >= 0 ? 30 : 31;
+  return code ? { code, label: KOPPEN_TABLE[code] } : null;
+}
+
+// Все строки сводки слоёв в точке. Активная подложка выделяется жёлтым.
+function allLayersRows(data, lat) {
   const fmt = (v, d = 1, u = '') => v == null ? '—' : `${(+v).toFixed(d)}${u}`;
   const fmtInt = (v, u = '') => v == null ? '—' : `${Math.round(+v)}${u}`;
-  let label = null, value = null;
-  if (bgLayer === 'climate' || bgLayer === 'paleo') {
-    const t = data.t_celsius || [], p = data.p_mm || [];
-    const labels = {
-      koppen: 'Кеппен (см. цвет на карте)',
-      bio_1: 'ср. T за год',
-      tavg_01: 'T января',
-      tavg_07: 'T июля',
-      bio_7: 'размах T',
-      bio_12: '∑ осадков',
-      prec_07: 'P июля',
-      bio_13: 'P пик дождей',
-      bio_14: 'P сухой мес.',
-      bio_15: 'сезонность P',
-      veg_days: 'вегет. период',
-      aridity: 'аридность P/PET',
-      elevation: 'высота',
-      slope: 'крутизна',
-      soiltype: 'тип почвы',
-    };
-    label = labels[currentLayer] || currentLayer;
-    if (currentLayer === 'koppen') value = '';  // нет точечного значения
-    else if (currentLayer === 'bio_1') value = fmt(data.bio_1, 1, ' °C');
-    else if (currentLayer === 'tavg_01') value = t.length ? fmt(t[0], 1, ' °C') : null;
-    else if (currentLayer === 'tavg_07') value = t.length ? fmt(t[6], 1, ' °C') : null;
-    else if (currentLayer === 'bio_7') value = t.length ? fmt(Math.max(...t.filter(x => x != null)) - Math.min(...t.filter(x => x != null)), 1, ' °C') : null;
-    else if (currentLayer === 'bio_12') value = fmtInt(data.bio_12, ' мм');
-    else if (currentLayer === 'prec_07') value = p.length ? fmtInt(p[6], ' мм') : null;
-    else if (currentLayer === 'bio_13') value = p.length ? fmtInt(Math.max(...p.filter(x => x != null)), ' мм') : null;
-    else if (currentLayer === 'bio_14') value = p.length ? fmtInt(Math.min(...p.filter(x => x != null)), ' мм') : null;
-    else if (currentLayer === 'bio_15') {
-      const valid = p.filter(x => x != null);
-      if (valid.length) {
-        const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
-        const std = Math.sqrt(valid.reduce((a, b) => a + (b - mean) ** 2, 0) / valid.length);
-        value = mean > 0 ? fmtInt(100 * std / mean, ' %') : '—';
-      }
+  const t = data.t_celsius || [], p = data.p_mm || [];
+  const validT = t.filter(x => x != null);
+  const validP = p.filter(x => x != null);
+  const koppen = classifyKoppen(t, p, lat);
+  const biome = data.biome;
+  const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
+  let pCV = null;
+  if (validP.length) {
+    const mean = validP.reduce((a, b) => a + b, 0) / validP.length;
+    if (mean > 0) {
+      const std = Math.sqrt(validP.reduce((a, b) => a + (b - mean) ** 2, 0) / validP.length);
+      pCV = 100 * std / mean;
     }
-    else if (currentLayer === 'veg_days') value = fmtInt(data.veg_days, ' дн.');
-    else if (currentLayer === 'aridity') value = fmt(data.aridity, 2);
-    else if (currentLayer === 'elevation') value = fmtInt(data.elevation_m, ' м');
-    else if (currentLayer === 'slope') value = fmt(data.slope_deg, 1, ' °');
-    else if (currentLayer === 'soiltype') value = data.soil_name || (data.soil_code != null ? `WRB-код ${data.soil_code}` : null);
-  } else if (bgLayer === 'biomes') {
-    label = 'биом';
-    if (data.biome) {
-      const ruName = BIOME_LABELS[parseInt(data.biome.biome_num, 10)] || data.biome.biome_name || '?';
-      value = ruName;
-    }
-  } else if (bgLayer === 'ethnic') {
-    // Сервер не возвращает GeoEPR в /climatograph; точечное значение недоступно.
-    label = 'этногруппа';
-    value = '<span style="color:#aaa;">кликните по полигону на карте</span>';
-  } else if (bgLayer === 'hyde') {
-    label = `HYDE ${hydeVar} (${HYDE_YEARS[hydeYearIdx]?.label || ''})`;
-    value = '<span style="color:#aaa;">точечное значение недоступно</span>';
   }
-  if (!label) return '';
-  const valueText = value == null ? '—' : value;
-  // Жёлтая плашка как акцент на «что выбрано в подложке».
-  return `<div style="background:rgba(246,193,75,0.14);border-left:3px solid #f6c14b;padding:3px 7px;margin:0 0 4px;border-radius:3px;">
-    <strong>🎯 ${label}:</strong> ${valueText}
-  </div>`;
+  // {key: 'climate:bio_1' | 'biomes' | 'ethnic' | 'hyde', icon, label, value}.
+  const rows = [
+    { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',         value: koppen ? koppen.label : null },
+    { key: 'biomes',             icon: '🌿', label: 'биом',           value: biomeRu },
+    { key: 'biomes:eco',         icon: '🌳', label: 'экорегион',      value: biome ? biome.eco_name : null },
+    { key: 'climate:bio_1',      icon: '🌡', label: 'ср. T за год',   value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null },
+    { key: 'climate:tavg_01',    icon: '❄️', label: 'T января',       value: t.length ? fmt(t[0], 1, ' °C') : null },
+    { key: 'climate:tavg_07',    icon: '☀️', label: 'T июля',         value: t.length ? fmt(t[6], 1, ' °C') : null },
+    { key: 'climate:bio_7',      icon: '↕',  label: 'размах T',       value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
+    { key: 'climate:bio_12',     icon: '💧', label: '∑ осадков',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null },
+    { key: 'climate:prec_07',    icon: '🌧', label: 'P июля',         value: p.length ? fmtInt(p[6], ' мм') : null },
+    { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',     value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
+    { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',     value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
+    { key: 'climate:bio_15',     icon: '〰',  label: 'сезонность P',   value: pCV != null ? fmtInt(pCV, ' %') : null },
+    { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период',  value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
+    { key: 'climate:aridity',    icon: '💨', label: 'аридность P/PET', value: data.aridity != null ? fmt(data.aridity, 2) : null },
+    { key: 'climate:elevation',  icon: '⛰',  label: 'высота',         value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
+    { key: 'climate:slope',      icon: '📐', label: 'крутизна',       value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
+    { key: 'climate:soiltype',   icon: '🧱', label: 'почва',          value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
+    { key: 'ethnic',             icon: '👥', label: 'этногруппа',     value: '<span style="color:#888;">клик по ареалу</span>' },
+    { key: 'hyde',               icon: '📊', label: `HYDE ${hydeVar}`, value: '<span style="color:#888;">точечного значения нет</span>' },
+  ];
+  // Активный ключ
+  const activeKey =
+    bgLayer === 'climate' || bgLayer === 'paleo' ? `climate:${currentLayer}`
+    : bgLayer === 'biomes' ? 'biomes'
+    : bgLayer === 'ethnic' ? 'ethnic'
+    : bgLayer === 'hyde' ? 'hyde'
+    : null;
+  return rows
+    .filter(r => r.value != null)
+    .map(r => {
+      const isActive = r.key === activeKey ||
+        (activeKey === 'biomes' && r.key === 'biomes:eco');
+      const style = isActive
+        ? 'background:rgba(246,193,75,0.18);border-left:3px solid #f6c14b;padding:2px 6px;margin:1px -2px;border-radius:3px;'
+        : 'padding:2px 6px;';
+      return `<div style="${style}">${r.icon} ${r.label}: <strong>${r.value}</strong></div>`;
+    }).join('');
 }
 
 function showClimatograph(data, lat, lng) {
@@ -1922,25 +1993,9 @@ function showClimatograph(data, lat, lng) {
   const fmtInt = (v, unit = '') => v == null ? '—' : `${Math.round(+v)}${unit}`;
   const ctxBox = document.getElementById('climatograph-context');
   if (ctxBox) {
-    const biome = data.biome;
-    const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
-    // Если есть активная подложка — её значение в точке выводим первой строкой.
-    const activeRow = activeLayerRow(data);
-    // Каждый пункт на отдельной строке для быстрого сканирования.
-    ctxBox.innerHTML = `
-      ${activeRow}
-      ${biome ? `<div>🌿 ${biomeRu}</div>` : ''}
-      ${biome && biome.eco_name ? `<div>🌳 ${biome.eco_name}</div>` : ''}
-      ${data.elevation_m != null ? `<div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря</div>` : ''}
-      ${data.slope_deg != null ? `<div>📐 склон ${fmt(data.slope_deg)}°</div>` : ''}
-      ${data.soil_name
-        ? `<div>🧱 почва: ${data.soil_name}</div>`
-        : (data.soil_code != null ? `<div>🧱 почва: WRB-код ${data.soil_code}</div>` : '')}
-      ${data.bio_1 != null ? `<div>🌡 ср. годовая T: ${fmt(data.bio_1)}°C</div>` : ''}
-      ${data.bio_12 != null ? `<div>💧 годовые осадки: ${fmtInt(data.bio_12, ' мм')}</div>` : ''}
-      ${data.veg_days != null ? `<div>🌱 вегетац. период: ${fmtInt(data.veg_days, ' дн.')}</div>` : ''}
-      <div>📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>
-    `;
+    // Список значений всех подложек в точке; активная выделена жёлтым.
+    ctxBox.innerHTML = allLayersRows(data, lat) +
+      `<div style="padding:2px 6px;color:#999;">📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>`;
   }
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
