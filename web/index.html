@@ -289,42 +289,45 @@
     </div>
     <div id="layer-status" class="layer-status" style="display:none;">…</div>
 
-    <h3>Контекстные слои (наложение)</h3>
+    <h3>Контекстные слои</h3>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:8px 0 2px;font-weight:600;">база и ориентация</h4>
+    <label>
+      <input type="checkbox" id="show-satellite">
+      Спутник (Esri)
+    </label>
     <label>
       <input type="checkbox" id="show-geography" checked>
-      Современная география (реки, озёра, города, горы, моря)
+      География (реки, города, горы, моря)
     </label>
     <label>
       <input type="checkbox" id="show-borders">
-      Границы современных государств
-    </label>
-    <label>
-      <input type="checkbox" id="geo-clickable">
-      Гео-объекты кликабельны (Wikipedia)
-    </label>
-    <label>
-      <input type="checkbox" id="show-osm-historic">
-      Археологические объекты OSM (без датировки)
+      Границы государств
     </label>
     <label>
       <input type="checkbox" id="show-roads">
-      Современные шоссе (Natural Earth, для ориентации)
+      Шоссе (Natural Earth)
     </label>
     <label>
-      <input type="checkbox" id="show-satellite">
-      Спутник (Esri World Imagery)
+      <input type="checkbox" id="geo-clickable">
+      Кликабельные объекты → Wikipedia
+    </label>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:10px 0 2px;font-weight:600;">археология · геология</h4>
+    <label>
+      <input type="checkbox" id="show-osm-historic">
+      OSM археология (без датировки)
     </label>
     <label>
       <input type="checkbox" id="show-minerals">
-      Минералы (USGS MRDS, ~167 тыс.)
+      Минералы (USGS, ~167K)
     </label>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:10px 0 2px;font-weight:600;">этно · антропология</h4>
     <label>
       <input type="checkbox" id="show-murdock">
-      Murdock Ethnographic Atlas 1967 (~1300 обществ)
+      Народы (Murdock Atlas, ~1300)
     </label>
     <label>
       <input type="checkbox" id="show-glottolog">
-      Языки (Glottolog, ~8000 точек)
+      Языки (Glottolog, ~8000)
     </label>
     <div id="minerals-legend" class="koppen-legend" style="display:none;">
       <div class="muted" style="margin-bottom:4px;">Группы commodity:</div>

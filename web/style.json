@@ -10,7 +10,7 @@
       ],
       "tileSize": 256,
       "attribution": "Hillshade © Esri",
-      "maxzoom": 13
+      "maxzoom": 16
     },
     "esri-physical": {
       "type": "raster",
