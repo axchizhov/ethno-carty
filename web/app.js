@@ -1750,6 +1750,9 @@ async function refreshClimPanel() {
     const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
       ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
+    const paleoClimReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+      ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
     const beyerReq = (bgLayer === 'paleo_biomes')
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
@@ -1757,6 +1760,7 @@ async function refreshClimPanel() {
     if (!r.ok) return;
     const data = await r.json();
     data.paleo_bio = await paleoReq;
+    data.paleo_clim = await paleoClimReq;
     data.beyer = await beyerReq;
     // Пере-рисовываем только таблицу — графики не трогаем.
     const ctxBox = document.getElementById('climatograph-context');
@@ -1771,11 +1775,14 @@ map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
   try {
-    // Климатограф всегда из WorldClim (современный) — для стабильности UI.
-    // Параллельно тянем палео-bio + Beyer в точке (если активны).
+    // Климатограф всегда из WorldClim (современный) — для стабильности графиков.
+    // Параллельно тянем палео-bio + палео-климат (12 monthly tas/pr) + Beyer.
     const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
     const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
       ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const paleoClimReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+      ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const beyerReq = (bgLayer === 'paleo_biomes')
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -1787,6 +1794,7 @@ map.on('dblclick', async (e) => {
     }
     const data = await r.json();
     data.paleo_bio = await paleoReq;
+    data.paleo_clim = await paleoClimReq;
     data.beyer = await beyerReq;
     lastClimPoint = { lat, lng };
     showClimatograph(data, lat, lng);
@@ -2137,6 +2145,11 @@ function allLayersRows(data, lat) {
   const validT = t.filter(x => x != null);
   const validP = p.filter(x => x != null);
   const koppen = classifyKoppen(t, p, lat);
+  // Палео-Кеппен из data.paleo_clim (если запрошено).
+  const paleoClim = data.paleo_clim;
+  const paleoKoppen = paleoClim
+    ? classifyKoppen(paleoClim.t_celsius, paleoClim.p_mm, lat)
+    : null;
   const biome = data.biome;
   const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
   let pCV = null;
@@ -2166,7 +2179,9 @@ function allLayersRows(data, lat) {
       }] : []),
     ]},
     { title: 'температура', rows: [
-      { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',        value: koppen ? `${koppen.code} — ${koppen.ru}` : null },
+      { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',
+        value: koppen ? `<span title="${koppen.ru}">${koppen.code}</span>` : null,
+        paleo: paleoKoppen ? `<span title="${paleoKoppen.ru}">${paleoKoppen.code}</span>` : null },
       { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null,
         paleo: pb && pb.bio_1 != null ? fmt(pb.bio_1, 1, ' °C') : null },
       { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',        value: t.length ? fmt(t[0], 1, ' °C') : null },

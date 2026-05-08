@@ -316,8 +316,16 @@ def climatograph(
             p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
         if not (t_path.exists() and p_path.exists()):
             raise HTTPException(503, f"Нет данных за месяц {m} ({t_path}).")
-        t_values.append(_sample(_open_tif(t_path), lat, lon))
-        p_values.append(_sample(_open_tif(p_path), lat, lon))
+        tv = _sample(_open_tif(t_path), lat, lon)
+        pv = _sample(_open_tif(p_path), lat, lon)
+        # CHELSA-TraCE21k сохраняет tas в K×10, pr в mm×10. Конвертируем в °C / mm.
+        if paleo_dir is not None:
+            if tv is not None:
+                tv = tv / 10.0 - 273.15
+            if pv is not None:
+                pv = pv / 10.0
+        t_values.append(tv)
+        p_values.append(pv)
 
     # Дополнительные сводные показатели — рельеф, почва, био-индексы.
     # Все опциональны: если COG нет, поле = null.
