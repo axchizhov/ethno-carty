@@ -2145,10 +2145,25 @@ function allLayersRows(data, lat) {
   const validT = t.filter(x => x != null);
   const validP = p.filter(x => x != null);
   const koppen = classifyKoppen(t, p, lat);
-  // Палео-Кеппен из data.paleo_clim (если запрошено).
+  // Палео-Кеппен и месячные значения из data.paleo_clim (если запрошено).
   const paleoClim = data.paleo_clim;
   const paleoKoppen = paleoClim
     ? classifyKoppen(paleoClim.t_celsius, paleoClim.p_mm, lat)
+    : null;
+  const pT = paleoClim ? paleoClim.t_celsius || [] : [];
+  const pP = paleoClim ? paleoClim.p_mm || [] : [];
+  const pTValid = pT.filter(x => x != null);
+  const pPValid = pP.filter(x => x != null);
+  let pPCV = null;
+  if (pPValid.length) {
+    const m = pPValid.reduce((a, b) => a + b, 0) / pPValid.length;
+    if (m > 0) {
+      const sd = Math.sqrt(pPValid.reduce((a, b) => a + (b - m) ** 2, 0) / pPValid.length);
+      pPCV = 100 * sd / m;
+    }
+  }
+  const pVegDays = pTValid.length === 12
+    ? pTValid.filter(x => x > 5).length * 30
     : null;
   const biome = data.biome;
   const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
@@ -2186,24 +2201,39 @@ function allLayersRows(data, lat) {
         mergeValueCols: true },
       { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null,
         paleo: pb && pb.bio_1 != null ? fmt(pb.bio_1, 1, ' °C') : null },
-      { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',        value: t.length ? fmt(t[0], 1, ' °C') : null },
-      { key: 'climate:tavg_07',    icon: '☀',  label: 'июль',          value: t.length ? fmt(t[6], 1, ' °C') : null },
-      { key: 'climate:bio_7',      icon: '↕',  label: 'размах',        value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null },
+      { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',
+        value: t.length ? fmt(t[0], 1, ' °C') : null,
+        paleo: pT.length && pT[0] != null ? fmt(pT[0], 1, ' °C') : null },
+      { key: 'climate:tavg_07',    icon: '☀',  label: 'июль',
+        value: t.length ? fmt(t[6], 1, ' °C') : null,
+        paleo: pT.length && pT[6] != null ? fmt(pT[6], 1, ' °C') : null },
+      { key: 'climate:bio_7',      icon: '↕',  label: 'размах',
+        value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null,
+        paleo: pTValid.length ? fmt(Math.max(...pTValid) - Math.min(...pTValid), 1, ' °C') : null },
       { key: 'climate:bio_4',      icon: '〰', label: 'сезонность T',   value: null,
         paleo: pb && pb.bio_4 != null ? fmtInt(pb.bio_4) : null,
         // bio_4 не показываем для современного — в чипах его нет, поэтому
         // строку оставляем только когда есть палео-значение.
         skipIfNoPaleo: true },
-      { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период', value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null },
+      { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период',
+        value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null,
+        paleo: pVegDays != null ? fmtInt(pVegDays, ' дн.') : null },
     ]},
     { title: 'осадки', rows: [
       { key: 'climate:bio_12',     icon: '💧', label: '∑ за год',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null,
         paleo: pb && pb.bio_12 != null ? fmtInt(pb.bio_12, ' мм') : null },
-      { key: 'climate:prec_07',    icon: '🌧', label: 'июль',          value: p.length ? fmtInt(p[6], ' мм') : null },
-      { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',    value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null },
-      { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',    value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null },
-      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность P',   value: pCV != null ? fmtInt(pCV, ' %') : null,
-        paleo: pb && pb.bio_15 != null ? fmtInt(pb.bio_15, ' %') : null },
+      { key: 'climate:prec_07',    icon: '🌧', label: 'июль',
+        value: p.length ? fmtInt(p[6], ' мм') : null,
+        paleo: pP.length && pP[6] != null ? fmtInt(pP[6], ' мм') : null },
+      { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',
+        value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null,
+        paleo: pPValid.length ? fmtInt(Math.max(...pPValid), ' мм') : null },
+      { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',
+        value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null,
+        paleo: pPValid.length ? fmtInt(Math.min(...pPValid), ' мм') : null },
+      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность P',
+        value: pCV != null ? fmtInt(pCV, ' %') : null,
+        paleo: pPCV != null ? fmtInt(pPCV, ' %') : (pb && pb.bio_15 != null ? fmtInt(pb.bio_15, ' %') : null) },
       { key: 'climate:aridity',    icon: '💨', label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
     ]},
     { title: 'рельеф · почва', rows: [

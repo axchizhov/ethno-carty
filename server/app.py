@@ -318,12 +318,9 @@ def climatograph(
             raise HTTPException(503, f"Нет данных за месяц {m} ({t_path}).")
         tv = _sample(_open_tif(t_path), lat, lon)
         pv = _sample(_open_tif(p_path), lat, lon)
-        # CHELSA-TraCE21k сохраняет tas в K×10, pr в mm×10. Конвертируем в °C / mm.
-        if paleo_dir is not None:
-            if tv is not None:
-                tv = tv / 10.0 - 273.15
-            if pv is not None:
-                pv = pv / 10.0
+        # CHELSA-TraCE21k: tas в K×10 → °C; pr уже в mm/month (без скейла).
+        if paleo_dir is not None and tv is not None:
+            tv = tv / 10.0 - 273.15
         t_values.append(tv)
         p_values.append(pv)
 
