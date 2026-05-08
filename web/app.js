@@ -2283,15 +2283,16 @@ function allLayersRows(data, lat) {
     : null;
 
   // table-layout:fixed + colgroup → колонки не двигаются при смене значений.
-  // В палео-режиме добавляется 4-я колонка с палео-значением.
-  const ncol = paleoOn ? 4 : 3;
+  // Палео-режим: 5 столбцов (icon, label, палео, сейчас, Δ).
+  const ncol = paleoOn ? 5 : 3;
   let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;">';
   if (paleoOn) {
     html += '<colgroup>' +
             '<col style="width:22px">' +
-            '<col style="width:88px">' +
+            '<col style="width:80px">' +
             '<col>' +
             '<col>' +
+            '<col style="width:54px">' +
             '</colgroup>';
   } else {
     html += '<colgroup>' +
@@ -2306,8 +2307,15 @@ function allLayersRows(data, lat) {
       : 'палео';
     html += `<tr><td></td><td></td>` +
             `<td style="padding:0 0 2px;color:#7eb8ff;font-size:10px;">${yrLabel}</td>` +
-            `<td style="padding:0 0 2px;color:#888;font-size:10px;">сейчас</td></tr>`;
+            `<td style="padding:0 0 2px;color:#888;font-size:10px;">сейчас</td>` +
+            `<td style="padding:0 0 2px;color:#888;font-size:10px;text-align:right;">Δ</td></tr>`;
   }
+  // Парсим первое число из строки 'X.Y unit'.
+  const parseNum = (s) => {
+    if (s == null) return null;
+    const m = String(s).match(/-?\d+(?:[.,]\d+)?/);
+    return m ? parseFloat(m[0].replace(',', '.')) : null;
+  };
   let firstSection = true;
   for (const sec of sections) {
     const headerBorder = firstSection ? '' : 'border-top:1px solid #3a3a3a;';
@@ -2330,23 +2338,20 @@ function allLayersRows(data, lat) {
       // Длинное значение → одна широкая ячейка через всю ширину value-колонок.
       // Когда есть палео-значение — две строки; иначе одна.
       if (r.mergeValueCols) {
-        const colspanCount = paleoOn ? 2 : 1;
-        const hasPaleo = paleoOn && r.paleo != null;
+        // Длинное значение → одна широкая ячейка через все value-колонки (до Δ).
+        const colspanCount = paleoOn ? 3 : 1;
         let cellContent;
         if (paleoOn && (r.paleo != null || r.key === 'climate:koppen')) {
-          // Двухстрочная разметка: палео сверху, сейчас снизу.
           const linePaleo = r.paleo != null
             ? `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span></div>`
             : `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#555;">—</span></div>`;
           const lineNow = `<div><span style="color:#888;">сейчас:</span> <span style="color:${valColor};font-weight:${valWeight};">${valText}</span></div>`;
           cellContent = linePaleo + lineNow;
         } else {
-          // Однострочная: значение на всю ширину value-колонок.
           cellContent = `<span style="color:${valColor};font-weight:${valWeight};">${valText}</span>`;
         }
         row += `<td colspan="${colspanCount}" style="padding:2px 0;text-align:left;word-break:break-word;line-height:1.35;">${cellContent}</td>`;
       } else {
-        // Палео-колонка слева, современная справа.
         if (paleoOn) {
           const pVal = r.paleo != null
             ? `<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span>`
@@ -2354,6 +2359,23 @@ function allLayersRows(data, lat) {
           row += `<td style="padding:2px 4px 2px 0;text-align:left;word-break:break-word;">${pVal}</td>`;
         }
         row += `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
+        if (paleoOn) {
+          // Δ = палео − сейчас. Голубой если положительная (было > сейчас),
+          // оранжевый если отрицательная (было < сейчас).
+          const numNow = parseNum(r.value);
+          const numPaleo = parseNum(r.paleo);
+          let dCell = '<span style="color:#555;">—</span>';
+          if (numNow != null && numPaleo != null) {
+            const d = numPaleo - numNow;
+            const sign = d > 0 ? '+' : '';
+            const color = Math.abs(d) < 1e-9 ? '#888' : (d > 0 ? '#7eb8ff' : '#fe9b6e');
+            const fmtD = Math.abs(d) >= 100 ? d.toFixed(0)
+                       : Math.abs(d) >= 10  ? d.toFixed(1)
+                                            : d.toFixed(1);
+            dCell = `<span style="color:${color};">${sign}${fmtD}</span>`;
+          }
+          row += `<td style="padding:2px 0 2px 4px;text-align:right;font-size:11px;">${dCell}</td>`;
+        }
       }
       row += `</tr>`;
       html += row;
