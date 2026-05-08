@@ -2166,8 +2166,10 @@ function allLayersRows(data, lat) {
   const paleoYr = pb && pb.year_ce != null ? pb.year_ce : null;
   const sections = [
     { title: 'биом', rows: [
-      { key: 'biomes',             icon: '🌿', label: 'современный',   value: biomeRu },
-      { key: 'biomes',             icon: '🌳', label: 'экорегион',     value: biome ? biome.eco_name : null },
+      { key: 'biomes',             icon: '🌿', label: 'современный',
+        value: biomeRu, mergeValueCols: true },
+      { key: 'biomes',             icon: '🌳', label: 'экорегион',
+        value: biome ? biome.eco_name : null, mergeValueCols: true },
       ...(data.beyer && data.beyer.biome_code != null ? [{
         key: 'paleo_biomes',
         icon: '🍃',
@@ -2208,7 +2210,9 @@ function allLayersRows(data, lat) {
     { title: 'рельеф · почва', rows: [
       { key: 'climate:elevation',  icon: '⛰',  label: 'высота',        value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
       { key: 'climate:slope',      icon: '📐', label: 'крутизна',      value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
-      { key: 'climate:soiltype',   icon: '🧱', label: 'почва',         value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null) },
+      { key: 'climate:soiltype',   icon: '🧱', label: 'почва',
+        value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null),
+        mergeValueCols: true },
     ]},
   ];
   // Активный ключ
@@ -2262,13 +2266,24 @@ function allLayersRows(data, lat) {
       let row = `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
                 `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
                 `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>`;
-      // Особый режим: длинное значение в две строки на двух колонках (Кеппен).
-      if (paleoOn && r.mergeValueCols) {
-        const lineNow   = `<div><span style="color:#888;">сейчас:</span> <span style="color:${valColor};font-weight:${valWeight};">${valText}</span></div>`;
-        const linePaleo = r.paleo != null
-          ? `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span></div>`
-          : `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#555;">—</span></div>`;
-        row += `<td colspan="2" style="padding:2px 0;text-align:left;word-break:break-word;line-height:1.35;">${lineNow}${linePaleo}</td>`;
+      // Длинное значение → одна широкая ячейка через всю ширину value-колонок.
+      // Когда есть палео-значение — две строки; иначе одна.
+      if (r.mergeValueCols) {
+        const colspanCount = paleoOn ? 2 : 1;
+        const hasPaleo = paleoOn && r.paleo != null;
+        let cellContent;
+        if (paleoOn && (r.paleo != null || r.key === 'climate:koppen')) {
+          // Двухстрочная разметка (явно отделяем сейчас/палео).
+          const lineNow = `<div><span style="color:#888;">сейчас:</span> <span style="color:${valColor};font-weight:${valWeight};">${valText}</span></div>`;
+          const linePaleo = r.paleo != null
+            ? `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span></div>`
+            : `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#555;">—</span></div>`;
+          cellContent = lineNow + linePaleo;
+        } else {
+          // Однострочная: значение на всю ширину value-колонок.
+          cellContent = `<span style="color:${valColor};font-weight:${valWeight};">${valText}</span>`;
+        }
+        row += `<td colspan="${colspanCount}" style="padding:2px 0;text-align:left;word-break:break-word;line-height:1.35;">${cellContent}</td>`;
       } else {
         row += `<td style="padding:2px 4px 2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
         if (paleoOn) {
