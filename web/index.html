@@ -361,6 +361,21 @@
     <details class="block">
     <summary class="block-h">Историческая динамика</summary>
     <div class="muted block-intro">Подложки с временем — независимая ось для каждой. Радио продолжает группу из блока выше: при выборе здесь — отключается там.</div>
+    <details style="margin:4px 0 8px;font-size:11px;color:#aaa;line-height:1.4;">
+      <summary style="cursor:pointer;color:#f6c14b;">⚠ ограничения палео-данных</summary>
+      <div style="margin:4px 0 0 8px;">
+        <strong>Точность ~500 км / 1000 лет</strong> — макрорегиональная, не для точки.
+        <ul style="margin:3px 0 3px 14px;padding:0;">
+          <li>CHELSA-TraCE21k: downscaling модели TraCE-21ka (CCSM3, шаг 100 лет) на сетку WorldClim 1970–2000.</li>
+          <li>Шельфы и береговые линии — современные (Берингия / Сахул на LGM не учтены).</li>
+          <li>Decadal events (8.2 ka, Younger Dryas, средневек. оптимум) сглажены.</li>
+          <li>Beyer 2020 ≠ CHELSA: разные модели (HadCM3 vs CCSM3), детали могут расходиться.</li>
+          <li>HYDE 3.3: реконструкция населения/пашни — модельная, до 1500 BCE крупные ошибки.</li>
+        </ul>
+        Хорошо для континентальных паттернов (LGM-тайга в Москве, влажная Сахара 6 kyr, тренды LIA).
+        Не для цитирования конкретных значений T/P в точке.
+      </div>
+    </details>
     <div class="bg-radios">
       <label class="bg-radio">
         <input type="radio" name="bg-layer" value="paleo">
