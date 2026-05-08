@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import json
-import math
 import zipfile
 from pathlib import Path
 
@@ -115,27 +114,6 @@ def _clip_to_bbox(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return gdf.clip(bbox_geom)
 
 
-def _segment_arrows(seg: LineString, step_deg: float) -> list[tuple[float, float, float]]:
-    """[(x, y, bearing)] для одного LineString. bearing 0=N, 90=E."""
-    L = seg.length
-    if L < step_deg / 4:
-        return []
-    n = max(1, int(L / step_deg))
-    out = []
-    for i in range(n):
-        d = (i + 0.5) * (L / n)
-        p = seg.interpolate(d)
-        eps = min(0.001, L * 0.001)
-        p_next = seg.interpolate(min(L, d + eps))
-        dx = p_next.x - p.x
-        dy = p_next.y - p.y
-        if dx == 0 and dy == 0:
-            continue
-        bearing = (math.degrees(math.atan2(dx, dy)) + 360) % 360
-        out.append((p.x, p.y, bearing))
-    return out
-
-
 def _iter_segments(geom):
     if isinstance(geom, LineString):
         yield geom
@@ -144,24 +122,32 @@ def _iter_segments(geom):
             yield sub
 
 
-def _river_endpoints(segments: list[LineString]) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """Истинные исток и устье из набора сегментов (возможно реверсированных).
-    source/mouth = пара (start_i, end_j) на максимальном расстоянии."""
+def _river_mouth(segments: list[LineString]) -> tuple[float, float] | None:
+    """Истинное устье из набора сегментов: пара (start_i, end_j) на максимальном
+    расстоянии — end_j это устье."""
     if not segments:
         return None
     starts = [s.coords[0] for s in segments]
     ends = [s.coords[-1] for s in segments]
-    best = (-1.0, starts[0], ends[0])
+    best = (-1.0, ends[0])
     for s in starts:
         for e in ends:
             d = (s[0] - e[0]) ** 2 + (s[1] - e[1]) ** 2
             if d > best[0]:
-                best = (d, s, e)
-    return best[1], best[2]
+                best = (d, e)
+    return best[1]
 
 
-def _rivers_to_arrows(gdf: gpd.GeoDataFrame, step_deg: float = 0.9) -> list[dict]:
-    # Pass 1: собрать все сегменты по name_ru через все NE-фичи (Donau + Danube → Дунай).
+def _normalize_river_geometries(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Реверсирует развёрнутые подсегменты в LineString/MultiLineString рек так,
+    чтобы все они шли upstream → downstream. После этого MapLibre line-placement
+    рисует стрелки в естественном направлении течения.
+
+    NE местами кодирует подсегмент задом наперёд (Donau seg2: Братислава→Бавария
+    вместо Бавария→Братислава). Сначала собираем все сегменты по name_ru через
+    все фичи (Donau + Danube → Дунай), находим устье как самую удалённую от любого
+    стартa точку среди концов. Затем для каждого подсегмента: если его start
+    ближе к устью, чем end, — переворачиваем."""
     by_name: dict[str, list[LineString]] = {}
     for _, row in gdf.iterrows():
         if row.geometry is None or row.geometry.is_empty:
@@ -171,54 +157,44 @@ def _rivers_to_arrows(gdf: gpd.GeoDataFrame, step_deg: float = 0.9) -> list[dict
             continue
         for s in _iter_segments(row.geometry):
             by_name.setdefault(nm, []).append(s)
-    endpoints = {nm: _river_endpoints(segs) for nm, segs in by_name.items() if len(segs) > 1}
+    mouths = {nm: _river_mouth(segs) for nm, segs in by_name.items() if len(segs) > 1}
+    if not mouths:
+        return gdf
 
-    # Pass 2: эмиссия стрелок. Если сегмент развёрнут (его start ближе к глобальному
-    # устью, чем end) — флипим bearing на 180°.
-    feats: list[dict] = []
+    flipped = 0
+    new_geoms = []
     for _, row in gdf.iterrows():
-        if row.geometry is None or row.geometry.is_empty:
+        g = row.geometry
+        if g is None or g.is_empty:
+            new_geoms.append(g)
             continue
-        scalerank = row.get("scalerank")
-        try:
-            sr = int(scalerank) if scalerank is not None else 99
-        except (ValueError, TypeError):
-            sr = 99
-        if sr > 8:
+        nm = row.get("name_ru") or row.get("name") or ""
+        mouth = mouths.get(nm)
+        if mouth is None:
+            new_geoms.append(g)
             continue
-        name = ""
-        for k in ("name_ru", "name"):
-            v = row.get(k)
-            if v and isinstance(v, str) and v.strip():
-                name = v.strip()
-                break
-        ep = endpoints.get(name)
-        for seg in _iter_segments(row.geometry):
-            flip = False
-            if ep:
-                _, mouth = ep
-                cs = seg.coords[0]
-                ce = seg.coords[-1]
-                d_start_mouth = (cs[0] - mouth[0]) ** 2 + (cs[1] - mouth[1]) ** 2
-                d_end_mouth = (ce[0] - mouth[0]) ** 2 + (ce[1] - mouth[1]) ** 2
-                # forward: start дальше от устья. Если start ближе — сегмент развёрнут.
-                flip = d_start_mouth < d_end_mouth
-            for x, y, bearing in _segment_arrows(seg, step_deg):
-                if flip:
-                    bearing = (bearing + 180.0) % 360.0
-                feats.append(
-                    {
-                        "type": "Feature",
-                        "geometry": {"type": "Point", "coordinates": [x, y]},
-                        "properties": {
-                            "geo_type": "river_arrow",
-                            "name": name,
-                            "bearing": round(bearing, 1),
-                            "scalerank": sr,
-                        },
-                    }
-                )
-    return feats
+        new_segs = []
+        any_flip = False
+        for seg in _iter_segments(g):
+            cs, ce = seg.coords[0], seg.coords[-1]
+            d_s = (cs[0] - mouth[0]) ** 2 + (cs[1] - mouth[1]) ** 2
+            d_e = (ce[0] - mouth[0]) ** 2 + (ce[1] - mouth[1]) ** 2
+            if d_s < d_e:  # start ближе к устью → сегмент развёрнут
+                new_segs.append(LineString(list(seg.coords)[::-1]))
+                any_flip = True
+                flipped += 1
+            else:
+                new_segs.append(seg)
+        if not any_flip:
+            new_geoms.append(g)
+        elif len(new_segs) == 1:
+            new_geoms.append(new_segs[0])
+        else:
+            new_geoms.append(MultiLineString(new_segs))
+    typer.echo(f"  reversed sub-segments: {flipped}")
+    out = gdf.copy()
+    out.geometry = new_geoms
+    return out
 
 
 def _to_features(gdf: gpd.GeoDataFrame, geo_type: str, name_keys: list[str]) -> list[dict]:
@@ -273,6 +249,7 @@ def main() -> None:
 
     typer.echo("==> Чтение и обрезка по bbox")
     rivers = _clip_to_bbox(_read_shp(folders["rivers"], RIVER_FIELDS))
+    rivers = _normalize_river_geometries(rivers)
     lakes = _clip_to_bbox(_read_shp(folders["lakes"], LAKE_FIELDS))
     cities_all = _read_shp(folders["populated"], CITY_FIELDS)
     cities = _clip_to_bbox(cities_all[cities_all.get("scalerank", 99).fillna(99).astype(int) <= 4])
@@ -308,9 +285,6 @@ def main() -> None:
     features += _to_features(cities, "city",         ["name_ru", "name", "nameascii"])
     features += _to_features(marine, "marine",       ["name_ru", "name"])
     features += _to_features(roads,  "road",         ["name", "type"])
-    arrows = _rivers_to_arrows(rivers, step_deg=0.9)
-    features += arrows
-    typer.echo(f"  river_arrows={len(arrows)}")
 
     # Границы стран — сами линии
     features += _to_features(borders, "country_border", [])
