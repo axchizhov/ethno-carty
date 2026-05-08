@@ -1067,12 +1067,7 @@ document.addEventListener('keydown', (e) => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
 
   if (e.key === 'Escape') {
-    if (currentGeoPopup) {
-      currentGeoPopup.remove();
-      currentGeoPopup = null;
-    } else {
-      clearGeoHighlight();
-    }
+    closeGeoInfo();
     document.querySelectorAll('.maplibregl-popup').forEach(el => {
       const closeBtn = el.querySelector('.maplibregl-popup-close-button');
       if (closeBtn) closeBtn.click();
@@ -1586,7 +1581,11 @@ function featureBboxArea(f) {
   return (maxX - minX) * (maxY - minY);
 }
 
-let currentGeoPopup = null;
+function closeGeoInfo() {
+  const el = document.getElementById('geo-info');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+  clearGeoHighlight();
+}
 
 function geographyPopup(e, picked) {
   const f = picked || (e.features && e.features[0]);
@@ -1603,8 +1602,8 @@ function geographyPopup(e, picked) {
   if (p.adm0name) {
     extra += `<div class="meta">${p.adm0name}</div>`;
   }
-  // Для рек — подсветим исток и устье. f.geometry от queryRenderedFeatures обрезана
-  // по тайлу, поэтому идём на сервер за полной не-обрезанной геометрией из geography.geojson.
+  // Для рек — подсветим исток и устье через серверный endpoint /river_geometry
+  // (полная, не обрезанная по тайлу геометрия).
   if (p.geo_type === 'river' && p.name) {
     const qs = new URLSearchParams({ name: p.name });
     if (p.name_ru) qs.set('name_ru', p.name_ru);
@@ -1621,27 +1620,17 @@ function geographyPopup(e, picked) {
   const wikiUrl = name
     ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
     : null;
-  const html = `
-    <div class="popup-content">
-      <h3>${displayName}</h3>
-      <div class="meta">${typeLabel}${featCla}</div>
-      ${extra}
-      ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank" rel="noopener">Открыть в Wikipedia →</a></div>` : ''}
-    </div>`;
-  // Закрываем предыдущий гео-popup, но БЕЗ срабатывания clearGeoHighlight,
-  // иначе только что установленная подсветка нового объекта тут же сбросится.
-  if (currentGeoPopup) {
-    currentGeoPopup._replacing = true;
-    currentGeoPopup.remove();
-  }
   setGeoHighlight(p.name, p.geo_type);
-  const popup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-  popup.on('close', () => {
-    if (popup._replacing) return;        // нас заменяют новым — подсветку оставит он
-    clearGeoHighlight();
-    if (currentGeoPopup === popup) currentGeoPopup = null;
-  });
-  currentGeoPopup = popup;
+  const el = document.getElementById('geo-info');
+  if (!el) return;
+  el.innerHTML = `
+    <span class="gi-close" onclick="closeGeoInfo()" title="Закрыть (Esc)">×</span>
+    <h3>${displayName}</h3>
+    <div class="meta">${typeLabel}${featCla}</div>
+    ${extra}
+    ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank" rel="noopener">Открыть в Wikipedia →</a></div>` : ''}
+  `;
+  el.style.display = '';
 }
 
 // Единый click-обработчик: ищет все features под курсором среди гео-слоёв,

@@ -21,6 +21,21 @@
       font-size: 13px;
     }
     .panel h1 { font-size: 16px; margin: 0 0 8px; color: #f6f6f6; }
+    .geo-info {
+      background: #232323; border: 1px solid #4a4a4a; border-left: 3px solid #f6c14b;
+      border-radius: 4px; padding: 8px 10px; margin: 0 0 8px;
+      position: relative;
+    }
+    .geo-info h3 { margin: 0 0 4px; font-size: 14px; color: #f6f6f6; padding-right: 18px; font-weight: 600; }
+    .geo-info .meta { color: #aaa; font-size: 12px; margin: 2px 0; }
+    .geo-info .source { margin-top: 6px; font-size: 12px; }
+    .geo-info .source a { color: #7eb8ff; text-decoration: none; }
+    .geo-info .source a:hover { text-decoration: underline; }
+    .geo-info .gi-close {
+      position: absolute; top: 4px; right: 6px; cursor: pointer;
+      color: #888; font-size: 16px; line-height: 1; user-select: none;
+    }
+    .geo-info .gi-close:hover { color: #eaeaea; }
     /* Сворачиваемые блоки (details/summary) */
     .panel details.block { margin: 0; padding: 0; border-top: 1px solid #3a3a3a; }
     .panel details.block:first-of-type { border-top: none; }
@@ -185,6 +200,9 @@
 
   <div class="panel">
     <h1>ethno-carty</h1>
+
+    <!-- ────────── Карточка кликнутого гео-объекта ────────── -->
+    <div id="geo-info" class="geo-info" style="display:none;"></div>
 
     <!-- ────────── БЛОК 1: Подложка карты + контекстные оверлеи ────────── -->
     <details class="block" open>
