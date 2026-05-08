@@ -36,6 +36,9 @@ uv run python -m pipelines.download_minerals
 uv run python -m pipelines.download_dem
 uv run python -m pipelines.download_soils
 uv run python -m pipelines.download_hyde
+uv run python -m pipelines.download_geoepr
+uv run python -m pipelines.download_murdock
+uv run python -m pipelines.download_glottolog
 uv run python -m pipelines.build_pmtiles_raster
 uv run python -m pipelines.build_soils_pmtiles
 uv run python -m pipelines.build_hyde_pmtiles
@@ -63,19 +66,29 @@ uv run pytest
 
 Поток данных: **внешние источники → pipelines → `data/processed` → tippecanoe/rasterio → `data/pmtiles` → MapLibre (browser) ↔ FastAPI**.
 
-Три класса слоёв на карте, объединённых в один **`vectors.pmtiles`** (8 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `regions`, `geography`, `osm_historic`, `biomes`):
+**3-слойная модель данных** (с v2, ветка `decoupled-layers`) — UI-панель и логика разделяют:
 
-1. **Курированные данные** (`catalog/`) — поселения, ареалы культур, кочевые маршруты. Создаются вручную или Claude по академическим источникам. AI-эскизы помечены `derivation: ai_sketch` + `ai_warning`.
-2. **Открытые данные** — Natural Earth (реки, озёра, города, моря, физические зоны, страны), OSM Overpass (`historic=archaeological_site|fort`), Wikidata SPARQL.
-3. **Климат** — отдельные растровые PMTiles на переменную (`tavg_01.pmtiles`, ..., `koppen.pmtiles`); рендерятся как раster overlay.
+1. **Современная физическая основа** (НЕ зависит от исторического времени): WorldClim, Natural Earth, RESOLVE биомы, GMTED DEM, ISRIC SoilGrids, USGS MRDS минералы, HYDE 3.3 (исторические снапшоты населения, но всё равно «современный набор»). Видна постоянно как опорный слой.
+2. **Историческая физика** (новый слой v2 — палеоклимат + палеобиомы): CHELSA-TraCE21k 21 kyr BP → 1990 CE, 15 дискретных стопов; Beyer 2020 палеобиомы. Управляется собственным слайдером `year_ce`. Sync-toggle с эпохой для удобства.
+3. **Культурный оверлей** (зависит от эпохи): поселения, культуры (KDE-heatmap), AI-полигоны, кочевые маршруты, морские пути. Фильтруется по выбранной эпохе из `catalog/chronologies.yaml`.
+
+Источники объединены в один **`vectors.pmtiles`** (текущая версия — 11 source-layers: `settlements`, `cultures`, `nomadic`, `maritime`, `geography`, `osm_historic`, `biomes`, `minerals`, `ethnic_groups`, `murdock`, `glottolog_languages`). Климат и палеоклимат — отдельные растровые PMTiles на переменную/срез (`tavg_01.pmtiles`, …, `bio_1_paleo_-4000.pmtiles`).
+
+UI-панель **(после v2)** — три сворачиваемых блока: «Природа и среда» (chips: климат / биомы / GeoEPR + контекстные оверлеи), «Историческая динамика» (radio: палеоклимат / **палео-биомы Beyer** / HYDE — со своими временными слайдерами), «Народы и культуры эпохи» (поселения / культуры / кочевые / морские пути, привязка к эпохе). Все радио-варианты «Подложки» делят одну группу `name="bg-layer"` несмотря на разнесение по двум блокам — mutual exclusivity сохраняется.
 
 **Хронологии (`catalog/chronologies.yaml`)** — несколько культурных традиций (universal, russia, china, iran, central_asia), каждая со своим набором эпох. UI-селектор переключает хронологию → перестраивается список эпох → фильтруются точки по диапазону дат текущей эпохи. Поле `era_id_compat` обеспечивает обратную совместимость старых каталогов (`era_b`) с новыми эпохами (`kievan_rus`).
+
+**Две временные оси.** Состояние UI имеет две независимые «временных» переменные:
+- **`era`** (категориальная) — выбор из `chronologies.yaml`; фильтрует поселения/культуры (Блок 3), подписывает климатограф; передаётся в `/climatograph?era=`.
+- **`year_ce`** (непрерывная, 15 стопов TIME_AXIS) — индекс палео-стопа; управляет растровой палео-подложкой (`bio_*_paleo_<year_ce>.pmtiles`, `biomes_beyer_<year_ce>.pmtiles`) и колонкой «палео» в правой панели; передаётся в `/paleo_bio?year_ce=` и `/biome_beyer?year_ce=`.
+
+Toggle «синхронизировать с эпохой» (по умолчанию on) делает year_ce ≈ midpoint выбранной эпохи. Сняв sync, можно показывать культурный слой одной эпохи на палеоклимате другой.
 
 **Heatmap-первичность**: культурный слой — это KDE-heatmap по точкам поселений с фильтром по `culture_id`, отдельный для каждой из 15 культур. Полигоны культур — опциональный AI-слой.
 
 **Климатограф**: единственный «живой» серверный endpoint `/climatograph?lat=&lon=&era=` читает 12 NetCDF/COG в точке через rioxarray и возвращает массивы T/Pr.
 
-**FastAPI** делает минимум: `/chronologies`, `/regions`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
+**FastAPI** делает минимум: `/chronologies`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
 
 **Глобальный bbox** = `pipelines/bbox.py` `BBOX(-180, -60, 180, 85)`. Все pipeline'ы импортируют его. Перенос на другой охват — изменение одной константы + ререн всех pipeline'ов.
 

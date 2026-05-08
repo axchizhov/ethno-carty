@@ -1,9 +1,8 @@
 """FastAPI-микро-сервер для climatograph и раздачи статических файлов.
 
 Endpoints:
-- GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм) с учётом региона
+- GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм)
 - GET /eras                          → список эпох из catalog/eras.yaml
-- GET /regions                       → список регионов
 - GET /pmtiles/{name}                → раздача PMTiles (с поддержкой Range)
 - GET /                              → web/index.html
 - GET /{path:path}                   → статика из web/
@@ -22,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, shape  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "web"
@@ -31,9 +30,10 @@ WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
 SOILS_DIR = ROOT / "data" / "processed" / "soils"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
+CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
+CRU_STD_DIR = ROOT / "data" / "processed" / "cru_std"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
-REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 
 app = FastAPI(title="ethno-carty")
 app.add_middleware(
@@ -41,7 +41,6 @@ app.add_middleware(
 )
 
 _TIF_CACHE: dict[Path, xr.DataArray] = {}
-_REGIONS: list[tuple[str, Any]] | None = None
 _BIOMES: list[tuple[dict, Any]] | None = None  # (props, shapely-geom)
 
 
@@ -60,30 +59,6 @@ def _sample(da: xr.DataArray, lat: float, lon: float) -> float | None:
     if np.isnan(f) or f < -1e30:
         return None
     return f
-
-
-def _load_regions() -> list[tuple[str, Any]]:
-    global _REGIONS
-    if _REGIONS is not None:
-        return _REGIONS
-    if not REGIONS_FILE.exists():
-        _REGIONS = []
-        return _REGIONS
-    data = json.loads(REGIONS_FILE.read_text())
-    _REGIONS = [
-        (f["properties"]["region_id"], shape(f["geometry"]))
-        for f in data.get("features", [])
-        if f.get("properties", {}).get("region_id")
-    ]
-    return _REGIONS
-
-
-def _region_at(lon: float, lat: float) -> str:
-    p = Point(lon, lat)
-    for rid, geom in _load_regions():
-        if geom.contains(p):
-            return rid
-    return ""
 
 
 def _load_biomes() -> list[tuple[dict, Any]]:
@@ -121,16 +96,8 @@ def _biome_at(lon: float, lat: float) -> dict | None:
     return None
 
 
-def _resolve_era_dates(era: dict, region_id: str) -> dict:
-    """Берёт региональные даты из era.regional_dates если есть, иначе глобальные."""
-    rd = (era.get("regional_dates") or {}).get(region_id)
-    if rd:
-        return {
-            "date_start": rd.get("date_start", era.get("date_start")),
-            "date_end": rd.get("date_end", era.get("date_end")),
-            "climate_slice_bp": rd.get("climate_slice_bp", era.get("climate_slice_bp")),
-            "is_regional": True,
-        }
+def _resolve_era_dates(era: dict) -> dict:
+    """Глобальные даты эпохи (макрозоны удалены, regional_dates больше не используются)."""
     return {
         "date_start": era.get("date_start"),
         "date_end": era.get("date_end"),
@@ -166,23 +133,6 @@ def _load_chronologies() -> list[dict[str, Any]]:
             }
         ]
     return []
-
-
-@app.get("/regions")
-def get_regions() -> list[dict[str, Any]]:
-    if not REGIONS_FILE.exists():
-        return []
-    data = json.loads(REGIONS_FILE.read_text())
-    return [
-        {
-            "region_id": f["properties"]["region_id"],
-            "name_ru": f["properties"].get("name_ru"),
-            "name_en": f["properties"].get("name_en"),
-            "description_ru": f["properties"].get("description_ru"),
-        }
-        for f in data.get("features", [])
-        if f.get("properties", {}).get("region_id")
-    ]
 
 
 # WRB код → имя (Most-Probable WRB taxonomic class в TAXNWRB ISRIC SoilGrids 2017).
@@ -310,32 +260,69 @@ WRB_NAMES_RU = {
 }
 
 
+def _paleo_climate_paths(year_ce: int) -> tuple[Path, Path] | None:
+    """Возвращает (tas_dir, pr_dir) для CHELSA-среза, либо None если нет данных.
+    Структура: data/processed/chelsa_trace21k/<year_ce>/{tas|pr}_NN.tif.
+    """
+    folder = CHELSA_PALEO_DIR / str(year_ce)
+    if not folder.exists():
+        return None
+    # Проверим наличие хоть одного месяца (tas_01).
+    if not (folder / "tas_01.tif").exists():
+        return None
+    return folder, folder
+
+
 @app.get("/climatograph")
 def climatograph(
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
     era: str = Query("era_b"),
+    year_ce: int | None = Query(None, description="Год CE для палеоклимата (CHELSA-TraCE21k); если не указан — WorldClim"),
 ) -> JSONResponse:
-    """12 значений T и Pr. На фазе 1 всегда WorldClim, регион определяет
-    только метаданные ответа. На фазе 3 (CHELSA-TraCE21k) регион выбирает
-    срез палеоклимата."""
+    """12 значений T и Pr.
+    - year_ce не указан → WorldClim 1970-2000 (как было до v2).
+    - year_ce указан → ближайший доступный CHELSA-TraCE21k срез из time_axis.
+    """
     if not WORLDCLIM_DIR.exists():
         raise HTTPException(503, "Климатические данные ещё не подготовлены.")
 
-    region_id = _region_at(lon, lat)
     eras_data = yaml.safe_load(ERAS_YAML.read_text())
     era_obj = next((e for e in eras_data if e["id"] == era), None)
-    era_resolved = _resolve_era_dates(era_obj, region_id) if era_obj else {}
+    era_resolved = _resolve_era_dates(era_obj) if era_obj else {}
+
+    # Источник данных: WorldClim современный или CHELSA палео-срез.
+    used_year_ce: int | None = None
+    source_label = "WorldClim 2.1 (1970–2000)"
+    paleo_dir: Path | None = None
+    if year_ce is not None:
+        from pipelines.time_axis import is_present_day, nearest_stop, year_ce_to_human
+        nearest_year, _timestep = nearest_stop(year_ce)
+        if not is_present_day(nearest_year):
+            paths = _paleo_climate_paths(nearest_year)
+            if paths is not None:
+                paleo_dir, _ = paths
+                used_year_ce = nearest_year
+                source_label = f"CHELSA-TraCE21k {year_ce_to_human(nearest_year)}"
 
     t_values: list[float | None] = []
     p_values: list[float | None] = []
     for m in range(1, 13):
-        t_path = WORLDCLIM_DIR / f"tavg_{m:02d}.tif"
-        p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
+        if paleo_dir is not None:
+            t_path = paleo_dir / f"tas_{m:02d}.tif"
+            p_path = paleo_dir / f"pr_{m:02d}.tif"
+        else:
+            t_path = WORLDCLIM_DIR / f"tavg_{m:02d}.tif"
+            p_path = WORLDCLIM_DIR / f"prec_{m:02d}.tif"
         if not (t_path.exists() and p_path.exists()):
-            raise HTTPException(503, f"Нет данных за месяц {m}.")
-        t_values.append(_sample(_open_tif(t_path), lat, lon))
-        p_values.append(_sample(_open_tif(p_path), lat, lon))
+            raise HTTPException(503, f"Нет данных за месяц {m} ({t_path}).")
+        tv = _sample(_open_tif(t_path), lat, lon)
+        pv = _sample(_open_tif(p_path), lat, lon)
+        # CHELSA-TraCE21k: tas в K×10 → °C; pr уже в mm/month (без скейла).
+        if paleo_dir is not None and tv is not None:
+            tv = tv / 10.0 - 273.15
+        t_values.append(tv)
+        p_values.append(pv)
 
     # Дополнительные сводные показатели — рельеф, почва, био-индексы.
     # Все опциональны: если COG нет, поле = null.
@@ -346,6 +333,15 @@ def climatograph(
             return _sample(_open_tif(path), lat, lon)
         except Exception:
             return None
+
+    # CRU TS межгодовая вариативность T и P (1901–2022, по-месячно std).
+    # Только когда читаем WorldClim — CHELSA-палео имеет другой временной охват.
+    t_std: list[float | None] = []
+    p_std: list[float | None] = []
+    if paleo_dir is None and CRU_STD_DIR.exists():
+        for m in range(1, 13):
+            t_std.append(_safe_sample(CRU_STD_DIR / f"tmp_std_{m:02d}.tif"))
+            p_std.append(_safe_sample(CRU_STD_DIR / f"pre_std_{m:02d}.tif"))
 
     elevation_m = _safe_sample(DEM_DIR / "elevation.tif")
     slope_deg = _safe_sample(DEM_DIR / "slope.tif")
@@ -363,12 +359,14 @@ def climatograph(
             "lat": lat,
             "lon": lon,
             "era": era,
-            "region_id": region_id,
             "era_resolved": era_resolved,
-            "source": "WorldClim 2.1 (1970–2000)",
+            "source": source_label,
+            "year_ce": used_year_ce,
             "months": list(range(1, 13)),
             "t_celsius": t_values,
             "p_mm": p_values,
+            "t_std": t_std,
+            "p_std": p_std,
             "elevation_m": elevation_m,
             "slope_deg": slope_deg,
             "soil_code": soil_code,
@@ -381,6 +379,101 @@ def climatograph(
             "biome": biome,
         }
     )
+
+
+@app.get("/hyde_at")
+def hyde_at(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_label: str = Query(..., description="Метка года HYDE: 10000BC, 3000BC, 1000BC, 0AD, 1000AD, 1500AD, 1700AD, 1900AD, 2000AD"),
+) -> JSONResponse:
+    """Сэмпл трёх HYDE-переменных в точке: popd / cropland / grazing для year_label."""
+    HYDE_DIR = ROOT / "data" / "processed" / "hyde"
+    out: dict[str, Any] = {"year_label": year_label}
+    for var in ("popd", "cropland", "grazing"):
+        path = HYDE_DIR / f"{var}_{year_label}.tif"
+        if not path.exists():
+            out[var] = None
+            continue
+        try:
+            out[var] = _sample(_open_tif(path), lat, lon)
+        except Exception:
+            out[var] = None
+    return JSONResponse(out)
+
+
+@app.get("/biome_beyer")
+def biome_beyer(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_ce: int = Query(...),
+) -> JSONResponse:
+    """Сэмпл палеобиома Beyer 2020 (BIOME4 класс) в точке."""
+    from pipelines.time_axis import nearest_stop
+    nearest_year, _ = nearest_stop(year_ce)
+    path = ROOT / "data" / "processed" / "biomes_beyer" / f"{nearest_year}.tif"
+    if not path.exists():
+        return JSONResponse({"year_ce": nearest_year, "biome_code": None})
+    try:
+        v = _sample(_open_tif(path), lat, lon)
+        code = int(v) if v is not None else None
+    except Exception:
+        code = None
+    return JSONResponse({"year_ce": nearest_year, "biome_code": code})
+
+
+@app.get("/paleo_bio")
+def paleo_bio(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_ce: int = Query(...),
+) -> JSONResponse:
+    """Сэмпл четырёх палео-bio переменных в точке для сравнения с современными.
+    Округляет year_ce до ближайшего стопа TIME_AXIS."""
+    from pipelines.time_axis import nearest_stop
+    nearest_year, _ = nearest_stop(year_ce)
+    folder = CHELSA_PALEO_DIR / str(nearest_year)
+    files = {
+        "bio_1":  "bio01.tif",
+        "bio_4":  "bio04.tif",
+        "bio_12": "bio12.tif",
+        "bio_15": "bio15.tif",
+    }
+    out: dict[str, Any] = {"year_ce": nearest_year}
+    for name, fname in files.items():
+        path = folder / fname
+        if not path.exists():
+            out[name] = None
+            continue
+        try:
+            out[name] = _sample(_open_tif(path), lat, lon)
+        except Exception:
+            out[name] = None
+    return JSONResponse(out)
+
+
+@app.get("/time_axis")
+def time_axis() -> JSONResponse:
+    """Список 15 дискретных стопов ([year_ce, timestep, human_label, has_data])
+    для UI-слайдера палео-режима."""
+    from pipelines.time_axis import TIME_AXIS, year_ce_to_human
+    out = []
+    for year_ce, timestep in TIME_AXIS:
+        # has_data == «есть хоть один палео-bio PMTiles» (для UI-слайдера достаточно).
+        # Полный климатограф требует tas/pr — отдельная проверка не нужна
+        # на этом эндпойнте: если пользователь кликнет 2× по карте без
+        # tas/pr, /climatograph вернёт 503 и фронт покажет ошибку.
+        has_data = year_ce == 1990 or any(
+            (PMTILES_DIR / f"{var}_paleo_{year_ce}.pmtiles").exists()
+            for var in ("bio_1", "bio_4", "bio_12", "bio_15")
+        )
+        out.append({
+            "year_ce": year_ce,
+            "timestep": timestep,
+            "label": year_ce_to_human(year_ce),
+            "has_data": has_data,
+        })
+    return JSONResponse(out)
 
 
 @app.get("/elevation")

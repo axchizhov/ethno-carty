@@ -20,8 +20,28 @@
       overflow-y: auto;
       font-size: 13px;
     }
-    .panel h1 { font-size: 16px; margin: 0 0 6px; color: #f6f6f6; }
+    .panel h1 { font-size: 16px; margin: 0 0 8px; color: #f6f6f6; }
+    /* Сворачиваемые блоки (details/summary) */
+    .panel details.block { margin: 0; padding: 0; border-top: 1px solid #3a3a3a; }
+    .panel details.block:first-of-type { border-top: none; }
+    .panel summary.block-h {
+      font-size: 12px; padding: 12px 0 6px; color: #f6c14b;
+      text-transform: uppercase; letter-spacing: 0.6px; font-weight: 700;
+      cursor: pointer; list-style: none; user-select: none;
+      position: relative; padding-left: 16px;
+    }
+    .panel summary.block-h::-webkit-details-marker { display: none; }
+    .panel summary.block-h::before {
+      content: "▼"; position: absolute; left: 0; top: 50%;
+      transform: translateY(-50%) rotate(0deg);
+      font-size: 9px; color: #f6c14b;
+      transition: transform 0.15s ease;
+    }
+    .panel details.block:not([open]) summary.block-h::before { transform: translateY(-50%) rotate(-90deg); }
+    .panel summary.block-h:hover { color: #ffd870; }
     .panel h2 { font-size: 13px; margin: 12px 0 4px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
+    .panel h3 { font-size: 12px; margin: 10px 0 4px; color: #c8c8c8; text-transform: none; font-weight: 600; }
+    .panel .block-intro { font-size: 11px; color: #888; margin: 0 0 6px; line-height: 1.4; font-style: italic; }
     .panel label { display: block; margin: 4px 0; color: #d8d8d8; }
     .panel select, .panel input[type="checkbox"] { color-scheme: dark; }
     .panel select {
@@ -29,6 +49,26 @@
       background: #2c2c2c; color: #eaeaea; border: 1px solid #555;
     }
     .panel .muted { color: #999; font-size: 12px; line-height: 1.4; }
+    /* Радио-чипы для выбора подложки */
+    .bg-radios { margin-bottom: 4px; }
+    .bg-radio { display: block; margin: 4px 0; cursor: pointer; color: #d8d8d8; }
+    .bg-radio input[type="radio"] { margin-right: 4px; vertical-align: middle; }
+    .bg-info { margin-top: 4px; }
+    .bg-info:empty, .bg-info:not(:has(.bg-sub[style*="block"])) { margin-top: 0; }
+    .bg-sub { padding: 6px 8px; border: 1px solid #3a3a3a; border-radius: 4px; background: rgba(255,255,255,0.02); }
+    .chip-row {
+      display: grid; grid-template-columns: 60px 1fr;
+      gap: 4px; align-items: start; margin: 2px 0;
+    }
+    .chip-row-label { font-size: 10px; color: #888; padding-top: 4px; }
+    .chip-cell { display: flex; flex-wrap: wrap; gap: 3px; }
+    .chip {
+      font-size: 11px; padding: 2px 6px; border-radius: 3px;
+      background: #2c2c2c; color: #d0d0d0; border: 1px solid #555;
+      cursor: pointer; white-space: nowrap; font-family: inherit;
+    }
+    .chip:hover { background: #3a3a3a; color: #fff; }
+    .chip.active { background: #f6c14b; color: #1a1a1a; border-color: #f6c14b; font-weight: 600; }
     .panel a { color: #6ab8ff; }
     .panel a:hover { color: #9bcfff; }
     .culture-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
@@ -99,19 +139,45 @@
     .popup-content .ds-ai   { background: rgba(255,190,11,0.15); color: #ffbe0b; }
     .popup-content .ds-note { font-size: 10px; color: #c8b063; font-style: italic; }
     .help { font-size: 11px; color: #888; margin-top: 8px; }
-    /* MapLibre control buttons — тёмная подложка под навигацию */
+    /* MapLibre control buttons — полупрозрачная тёмная подложка */
     .maplibregl-ctrl-group {
-      background: #2a2a2a !important;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.08) !important;
+      background: rgba(42,42,42,0.55) !important;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.10) !important;
     }
     .maplibregl-ctrl-group button {
-      background-color: #2a2a2a !important;
-      filter: invert(0.9) hue-rotate(180deg);
+      background-color: transparent !important;
+    }
+    .maplibregl-ctrl-group button:hover {
+      background-color: rgba(255,255,255,0.10) !important;
+    }
+    /* Иконки внутри кнопок — filter только на .maplibregl-ctrl-icon (child),
+       чтобы инвертировался только bg-image (SVG-икона), а не фон кнопки. */
+    .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+      filter: brightness(0) invert(1);
+    }
+    /* Компас — собственная иконка: красная стрелка на север, светлая на юг.
+       Filter снимаем, чтобы красный не пропал. */
+    .maplibregl-ctrl-compass .maplibregl-ctrl-icon {
+      filter: none !important;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 29 29'%3E%3Cpolygon fill='%23e74c3c' points='10.5,14.5 14.5,5 18.5,14.5'/%3E%3Cpolygon fill='%23eaeaea' points='10.5,14.5 14.5,24 18.5,14.5'/%3E%3C/svg%3E") !important;
+    }
+    .maplibregl-ctrl-group button:focus,
+    .maplibregl-ctrl-group button:focus-visible {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    /* Компас — обычно подсвечивается оранжевым кольцом фокуса; убираем. */
+    .maplibregl-ctrl-compass:focus {
+      outline: none !important;
     }
     .maplibregl-ctrl-attrib { background: rgba(0,0,0,0.55) !important; color: #aaa !important; }
     .maplibregl-ctrl-attrib a { color: #9bcfff !important; }
-    .maplibregl-ctrl-scale { color: #ddd !important; border-color: #ddd !important;
-                              background: rgba(0,0,0,0.45) !important; }
+    .maplibregl-ctrl-scale {
+      color: #ddd !important;
+      border: 2px solid #555 !important;
+      border-top: none !important;
+      background: rgba(0,0,0,0.55) !important;
+    }
   </style>
 </head>
 <body>
@@ -119,148 +185,150 @@
 
   <div class="panel">
     <h1>ethno-carty</h1>
-    <div class="muted" id="era-desc">загружаю эпохи…</div>
 
-    <h2>Хронология</h2>
-    <select id="chronology-select"></select>
-    <div id="chronology-desc" class="muted" style="margin-top:2px;font-size:11px;"></div>
+    <!-- ────────── БЛОК 1: Подложка карты + контекстные оверлеи ────────── -->
+    <details class="block" open>
+    <summary class="block-h">Современная природа и среда</summary>
+    <div class="muted block-intro">Современный срез (климат / биомы / этносы) + не-перекрывающие оверлеи.</div>
 
-    <h2>Эпоха</h2>
-    <select id="era-select"></select>
-    <div id="era-dates" class="muted" style="margin-top:2px;"></div>
-    <div class="muted" style="margin-top:3px;font-size:11px;">← → переключают эпохи</div>
-
-    <h2>Климат</h2>
-    <select id="layer-select">
-      <option value="none">— без климатического слоя —</option>
-      <optgroup label="Климатические зоны">
-        <option value="koppen">Кеппен-Гейгер (31 класс)</option>
-      </optgroup>
-      <optgroup label="Температура">
-        <option value="bio_1">bio1 — среднегодовая T</option>
-        <option value="tavg_01">T января</option>
-        <option value="tavg_07">T июля</option>
-        <option value="bio_5">bio5 — T самого тёплого месяца</option>
-        <option value="bio_6">bio6 — T самого холодного месяца</option>
-        <option value="bio_7">bio7 — годовой размах T</option>
-        <option value="bio_4">bio4 — сезонность T</option>
-      </optgroup>
-      <optgroup label="Температура по кварталам">
-        <option value="bio_8">bio8 — T самого влажного квартала</option>
-        <option value="bio_9">bio9 — T самого сухого квартала</option>
-        <option value="bio_10">bio10 — T самого тёплого квартала</option>
-        <option value="bio_11">bio11 — T самого холодного квартала</option>
-      </optgroup>
-      <optgroup label="Осадки">
-        <option value="bio_12">bio12 — годовые осадки</option>
-        <option value="prec_07">осадки июля</option>
-        <option value="bio_13">bio13 — осадки самого влажного месяца</option>
-        <option value="bio_14">bio14 — осадки самого сухого месяца</option>
-        <option value="bio_15">bio15 — сезонность осадков</option>
-      </optgroup>
-      <optgroup label="Осадки по кварталам">
-        <option value="bio_16">bio16 — осадки самого влажного квартала</option>
-        <option value="bio_17">bio17 — осадки самого сухого квартала</option>
-        <option value="bio_18">bio18 — осадки самого тёплого квартала</option>
-        <option value="bio_19">bio19 — осадки самого холодного квартала</option>
-      </optgroup>
-      <optgroup label="Сельхоз индексы">
-        <option value="gdd10">∑T акт. (GDD &gt; 10°C)</option>
-        <option value="veg_days">длина вегет. периода</option>
-        <option value="aridity">индекс аридности P/PET</option>
-      </optgroup>
-      <optgroup label="Рельеф (GMTED2010)">
-        <option value="elevation">высота, м</option>
-        <option value="slope">крутизна склона, °</option>
-      </optgroup>
-      <optgroup label="Почвы (ISRIC SoilGrids WRB)">
-        <option value="soiltype">тип почвы (32 класса WRB)</option>
-      </optgroup>
-    </select>
-    <div class="muted" style="margin-top:3px;font-size:11px;">↑ ↓ переключают слой</div>
-    <div id="layer-desc" class="muted" style="margin-top:4px;font-size:11px;line-height:1.3;"></div>
-    <div id="layer-colorbar" class="colorbar" style="display:none;"></div>
-    <div id="layer-status" class="layer-status">…</div>
-    <div id="koppen-legend" class="koppen-legend" style="display:none">
-      <div class="muted" style="margin-bottom:4px;">Зоны Кеппена-Гейгера:</div>
-      <div class="koppen-group"><strong>A</strong> тропический</div>
-      <div class="koppen-row"><span class="sw" style="background:#0000fe"></span>Af влажный</div>
-      <div class="koppen-row"><span class="sw" style="background:#0078ff"></span>Am муссон</div>
-      <div class="koppen-row"><span class="sw" style="background:#46aaff"></span>Aw саванна</div>
-      <div class="koppen-group"><strong>B</strong> сухой</div>
-      <div class="koppen-row"><span class="sw" style="background:#ff0000"></span>BWh жаркая пустыня</div>
-      <div class="koppen-row"><span class="sw" style="background:#ff9696"></span>BWk холодная пустыня</div>
-      <div class="koppen-row"><span class="sw" style="background:#f5a500"></span>BSh жаркая степь</div>
-      <div class="koppen-row"><span class="sw" style="background:#ffdc64"></span>BSk холодная степь</div>
-      <div class="koppen-group"><strong>C</strong> умеренный</div>
-      <div class="koppen-row"><span class="sw" style="background:#ffff00"></span>Csa средиземноморский, жаркое лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#c8c800"></span>Csb средиземн., прохладное лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#96ff96"></span>Cwa субтроп., сухая зима, жаркое лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#64c864"></span>Cwb субтроп., сухая зима, прохладное лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#c8ff50"></span>Cfa влажный субтропический</div>
-      <div class="koppen-row"><span class="sw" style="background:#64ff50"></span>Cfb океанический</div>
-      <div class="koppen-row"><span class="sw" style="background:#32c800"></span>Cfc субполярный океанический</div>
-      <div class="koppen-group"><strong>D</strong> континентальный</div>
-      <div class="koppen-row"><span class="sw" style="background:#abb1ff"></span>Dwa, тёплое лето, сухая зима</div>
-      <div class="koppen-row"><span class="sw" style="background:#5a77db"></span>Dwb, прохладное лето, сухая зима</div>
-      <div class="koppen-row"><span class="sw" style="background:#4c51b5"></span>Dwc субарктический, сухая зима</div>
-      <div class="koppen-row"><span class="sw" style="background:#00ffff"></span>Dfa тёплое лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#38c6ff"></span>Dfb прохладное лето</div>
-      <div class="koppen-row"><span class="sw" style="background:#007e7e"></span>Dfc субарктический</div>
-      <div class="koppen-row"><span class="sw" style="background:#00465f"></span>Dfd субарктический, очень холодная зима</div>
-      <div class="koppen-group"><strong>E</strong> полярный</div>
-      <div class="koppen-row"><span class="sw" style="background:#b2b2b2"></span>ET тундра</div>
-      <div class="koppen-row"><span class="sw" style="background:#686868"></span>EF ледяная пустыня</div>
+    <h3>Подложка карты</h3>
+    <div class="bg-info">
+      <div class="bg-sub" id="bg-sub-climate">
+        <div class="chip-row"><span class="chip-row-label">выбор:</span><div class="chip-cell">
+          <button type="button" class="chip category-chip" data-bg="none">нет</button>
+          <button type="button" class="chip climate-chip" data-var="koppen">Кеппен</button>
+          <button type="button" class="chip category-chip" data-bg="biomes">биомы</button>
+          <button type="button" class="chip category-chip" data-bg="ethnic">этногруппы</button>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">T:</span><div class="chip-cell">
+          <button type="button" class="chip climate-chip" data-var="bio_1">средняя</button>
+          <button type="button" class="chip climate-chip" data-var="tavg_01">январь</button>
+          <button type="button" class="chip climate-chip" data-var="tavg_07">июль</button>
+          <button type="button" class="chip climate-chip" data-var="bio_7">размах</button>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">P:</span><div class="chip-cell">
+          <button type="button" class="chip climate-chip" data-var="bio_12">за год</button>
+          <button type="button" class="chip climate-chip" data-var="prec_07">июль</button>
+          <button type="button" class="chip climate-chip" data-var="bio_13">пик дождей</button>
+          <button type="button" class="chip climate-chip" data-var="bio_14">сухой мес.</button>
+          <button type="button" class="chip climate-chip" data-var="bio_15">сезонность</button>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">агро:</span><div class="chip-cell">
+          <button type="button" class="chip climate-chip" data-var="veg_days">вегет. период</button>
+          <button type="button" class="chip climate-chip" data-var="aridity">аридность</button>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">рельеф:</span><div class="chip-cell">
+          <button type="button" class="chip climate-chip" data-var="elevation">высота</button>
+          <button type="button" class="chip climate-chip" data-var="slope">крутизна</button>
+        </div></div>
+        <div class="chip-row"><span class="chip-row-label">почва:</span><div class="chip-cell">
+          <button type="button" class="chip climate-chip" data-var="soiltype">тип WRB</button>
+        </div></div>
+        <div id="layer-desc" class="muted" style="margin-top:6px;font-size:11px;line-height:1.45;white-space:pre-line;"></div>
+        <div id="layer-colorbar" class="colorbar" style="display:none;"></div>
+        <div id="koppen-legend" class="koppen-legend" style="display:none">
+          <div class="muted" style="margin-bottom:4px;">Зоны Кеппена-Гейгера:</div>
+          <div class="koppen-group"><strong>A</strong> тропический</div>
+          <div class="koppen-row"><span class="sw" style="background:#0000fe"></span>Af влажный</div>
+          <div class="koppen-row"><span class="sw" style="background:#0078ff"></span>Am муссон</div>
+          <div class="koppen-row"><span class="sw" style="background:#46aaff"></span>Aw саванна</div>
+          <div class="koppen-group"><strong>B</strong> сухой</div>
+          <div class="koppen-row"><span class="sw" style="background:#ff0000"></span>BWh жаркая пустыня</div>
+          <div class="koppen-row"><span class="sw" style="background:#ff9696"></span>BWk холодная пустыня</div>
+          <div class="koppen-row"><span class="sw" style="background:#f5a500"></span>BSh жаркая степь</div>
+          <div class="koppen-row"><span class="sw" style="background:#ffdc64"></span>BSk холодная степь</div>
+          <div class="koppen-group"><strong>C</strong> умеренный</div>
+          <div class="koppen-row"><span class="sw" style="background:#ffff00"></span>Csa средиземноморский, жаркое лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#c8c800"></span>Csb средиземн., прохладное лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#96ff96"></span>Cwa субтроп., сухая зима, жаркое лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#64c864"></span>Cwb субтроп., сухая зима, прохладное лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#c8ff50"></span>Cfa влажный субтропический</div>
+          <div class="koppen-row"><span class="sw" style="background:#64ff50"></span>Cfb океанический</div>
+          <div class="koppen-row"><span class="sw" style="background:#32c800"></span>Cfc субполярный океанический</div>
+          <div class="koppen-group"><strong>D</strong> континентальный</div>
+          <div class="koppen-row"><span class="sw" style="background:#abb1ff"></span>Dwa, тёплое лето, сухая зима</div>
+          <div class="koppen-row"><span class="sw" style="background:#5a77db"></span>Dwb, прохладное лето, сухая зима</div>
+          <div class="koppen-row"><span class="sw" style="background:#4c51b5"></span>Dwc субарктический, сухая зима</div>
+          <div class="koppen-row"><span class="sw" style="background:#00ffff"></span>Dfa тёплое лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#38c6ff"></span>Dfb прохладное лето</div>
+          <div class="koppen-row"><span class="sw" style="background:#007e7e"></span>Dfc субарктический</div>
+          <div class="koppen-row"><span class="sw" style="background:#00465f"></span>Dfd субарктический, очень холодная зима</div>
+          <div class="koppen-group"><strong>E</strong> полярный</div>
+          <div class="koppen-row"><span class="sw" style="background:#b2b2b2"></span>ET тундра</div>
+          <div class="koppen-row"><span class="sw" style="background:#686868"></span>EF ледяная пустыня</div>
+        </div>
+        <div id="biomes-legend" class="koppen-legend" style="display:none;">
+          <div class="muted" style="margin-bottom:4px;">Биомы Olson 2001 (RESOLVE 2017):</div>
+          <div class="koppen-row"><span class="sw" style="background:#0c8c1e"></span>1 Тропич. влажные широколиственные леса</div>
+          <div class="koppen-row"><span class="sw" style="background:#7eb800"></span>2 Тропич. сухие широколиственные леса</div>
+          <div class="koppen-row"><span class="sw" style="background:#1a7f50"></span>3 Тропич. хвойные леса</div>
+          <div class="koppen-row"><span class="sw" style="background:#7fc97f"></span>4 Умеренные широколиств. и смешанные</div>
+          <div class="koppen-row"><span class="sw" style="background:#3aa260"></span>5 Умеренные хвойные</div>
+          <div class="koppen-row"><span class="sw" style="background:#3a8c5e"></span>6 Бореальные / тайга</div>
+          <div class="koppen-row"><span class="sw" style="background:#f4cb6f"></span>7 Тропич. саванны / луга</div>
+          <div class="koppen-row"><span class="sw" style="background:#f0b264"></span>8 Умеренные луга / степь</div>
+          <div class="koppen-row"><span class="sw" style="background:#7ec0d6"></span>9 Затопляемые луга</div>
+          <div class="koppen-row"><span class="sw" style="background:#cfa46b"></span>10 Горные луга и кустарники</div>
+          <div class="koppen-row"><span class="sw" style="background:#b1c8d3"></span>11 Тундра</div>
+          <div class="koppen-row"><span class="sw" style="background:#d57e6c"></span>12 Средиземноморские</div>
+          <div class="koppen-row"><span class="sw" style="background:#e8c989"></span>13 Пустыни / ксерофиты</div>
+          <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
+        </div>
+        <div id="ethnic-legend" class="koppen-legend" style="display:none;">
+          <div class="muted" style="margin-bottom:4px;">Статус EPR:</div>
+          <div class="koppen-row"><span class="sw" style="background:#7d3c98"></span>monopoly — единолично контролирует</div>
+          <div class="koppen-row"><span class="sw" style="background:#a569bd"></span>dominant — доминирующая</div>
+          <div class="koppen-row"><span class="sw" style="background:#5dade2"></span>senior partner — старший партнёр</div>
+          <div class="koppen-row"><span class="sw" style="background:#85c1e9"></span>junior partner — младший партнёр</div>
+          <div class="koppen-row"><span class="sw" style="background:#aab7b8"></span>powerless — без власти</div>
+          <div class="koppen-row"><span class="sw" style="background:#e74c3c"></span>discriminated — дискриминируемая</div>
+          <div class="koppen-row"><span class="sw" style="background:#7b7d7d"></span>self-exclusion — самоисключение</div>
+        </div>
+        <div class="muted" style="margin-top:6px;font-size:11px;">↑ ↓ переключают переменную</div>
+      </div>
     </div>
+    <div id="layer-status" class="layer-status" style="display:none;">…</div>
 
-    <h2>Культуры эпохи (heatmap)</h2>
-    <div class="culture-bulk">
-      <button type="button" id="cultures-all">Все</button>
-      <button type="button" id="cultures-none">Никто</button>
-    </div>
-    <div id="culture-list"></div>
-
-    <h2>Контекстные слои</h2>
+    <h3>Контекстные слои</h3>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:8px 0 2px;font-weight:600;">база и ориентация</h4>
+    <label>
+      <input type="checkbox" id="show-satellite">
+      Спутник (Esri)
+    </label>
     <label>
       <input type="checkbox" id="show-geography" checked>
-      Современная география (реки, озёра, города, горы, моря)
+      География (реки, города, горы, моря)
     </label>
     <label>
       <input type="checkbox" id="show-borders">
-      Границы современных государств
+      Границы государств
+    </label>
+    <label>
+      <input type="checkbox" id="show-roads">
+      Шоссе (Natural Earth)
     </label>
     <label>
       <input type="checkbox" id="geo-clickable">
-      Гео-объекты кликабельны (Wikipedia)
+      Кликабельные объекты → Wikipedia
     </label>
-    <label>
-      <input type="checkbox" id="show-regions">
-      Природно-исторические макрозоны (тундра, тайга, лес, степь, Кавказ и др.)
-    </label>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:10px 0 2px;font-weight:600;">археология · геология</h4>
     <label>
       <input type="checkbox" id="show-osm-historic">
-      Археологические объекты OSM (без датировки)
-    </label>
-    <label>
-      <input type="checkbox" id="show-biomes">
-      Биомы (RESOLVE / WWF, 14 классов)
+      OSM археология (без датировки)
     </label>
     <label>
       <input type="checkbox" id="show-minerals">
-      Минералы (USGS MRDS, ~167 тыс.)
+      Минералы (USGS, ~167K)
+    </label>
+    <h4 style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin:10px 0 2px;font-weight:600;">этно · антропология</h4>
+    <label>
+      <input type="checkbox" id="show-murdock">
+      Народы (Murdock Atlas, ~1300)
     </label>
     <label>
-      <input type="checkbox" id="show-hyde">
-      HYDE 3.3 — историческое землепользование
+      <input type="checkbox" id="show-glottolog">
+      Языки (Glottolog, ~8000)
     </label>
-    <div id="hyde-controls" style="display:none;margin:4px 0 6px 22px;">
-      <select id="hyde-var" style="width:100%;font-size:12px;padding:2px;">
-        <option value="popd">плотность населения, чел./км²</option>
-        <option value="cropland">доля пахоты</option>
-        <option value="grazing">доля пастбищ</option>
-      </select>
-      <div class="muted" id="hyde-year-info" style="font-size:11px;margin-top:3px;"></div>
-    </div>
     <div id="minerals-legend" class="koppen-legend" style="display:none;">
       <div class="muted" style="margin-bottom:4px;">Группы commodity:</div>
       <div class="koppen-row"><span class="sw" style="background:#525252"></span>чёрные (Fe, Mn, Cr, Ti, Ni, Co, V)</div>
@@ -268,25 +336,150 @@
       <div class="koppen-row"><span class="sw" style="background:#fdbf2c"></span>драг. / радиоакт. (Au, Ag, Pt, U, REE)</div>
       <div class="koppen-row"><span class="sw" style="background:#7f6f47"></span>неметаллы (соль, сера, известняк, барит, фосфаты, асбест, каолин)</div>
     </div>
-    <div id="biomes-legend" class="koppen-legend" style="display:none;">
-      <div class="muted" style="margin-bottom:4px;">Биомы Olson 2001 (RESOLVE 2017):</div>
-      <div class="koppen-row"><span class="sw" style="background:#0c8c1e"></span>1 Тропич. влажные широколиственные леса</div>
-      <div class="koppen-row"><span class="sw" style="background:#7eb800"></span>2 Тропич. сухие широколиственные леса</div>
-      <div class="koppen-row"><span class="sw" style="background:#1a7f50"></span>3 Тропич. хвойные леса</div>
-      <div class="koppen-row"><span class="sw" style="background:#7fc97f"></span>4 Умеренные широколиств. и смешанные</div>
-      <div class="koppen-row"><span class="sw" style="background:#3aa260"></span>5 Умеренные хвойные</div>
-      <div class="koppen-row"><span class="sw" style="background:#3a8c5e"></span>6 Бореальные / тайга</div>
-      <div class="koppen-row"><span class="sw" style="background:#f4cb6f"></span>7 Тропич. саванны / луга</div>
-      <div class="koppen-row"><span class="sw" style="background:#f0b264"></span>8 Умеренные луга / степь</div>
-      <div class="koppen-row"><span class="sw" style="background:#7ec0d6"></span>9 Затопляемые луга</div>
-      <div class="koppen-row"><span class="sw" style="background:#cfa46b"></span>10 Горные луга и кустарники</div>
-      <div class="koppen-row"><span class="sw" style="background:#b1c8d3"></span>11 Тундра</div>
-      <div class="koppen-row"><span class="sw" style="background:#d57e6c"></span>12 Средиземноморские</div>
-      <div class="koppen-row"><span class="sw" style="background:#e8c989"></span>13 Пустыни / ксерофиты</div>
-      <div class="koppen-row"><span class="sw" style="background:#1d8a85"></span>14 Мангры</div>
+    <div id="murdock-legend" class="koppen-legend" style="display:none;">
+      <div class="muted" style="margin-bottom:4px;">Регион Атласа:</div>
+      <div class="koppen-row"><span class="sw" style="background:#e8a23a"></span>A — Africa (Африка)</div>
+      <div class="koppen-row"><span class="sw" style="background:#c14b6e"></span>C — Circum-Mediterranean (Среди­земн./Бл. Восток)</div>
+      <div class="koppen-row"><span class="sw" style="background:#5a9bd5"></span>E — East Eurasia (Евразия)</div>
+      <div class="koppen-row"><span class="sw" style="background:#3aa260"></span>I — Insular Pacific (острова)</div>
+      <div class="koppen-row"><span class="sw" style="background:#9b59b6"></span>N — North America (Сев. Америка)</div>
+      <div class="koppen-row"><span class="sw" style="background:#e67e22"></span>S — South & Central America (Юж. + Цент. Америка)</div>
+    </div>
+    <div id="glottolog-legend" class="koppen-legend" style="display:none;">
+      <div class="muted" style="margin-bottom:4px;">Макрообласти:</div>
+      <div class="koppen-row"><span class="sw" style="background:#e8a23a"></span>Africa</div>
+      <div class="koppen-row"><span class="sw" style="background:#5a9bd5"></span>Eurasia</div>
+      <div class="koppen-row"><span class="sw" style="background:#d57e6c"></span>Australia</div>
+      <div class="koppen-row"><span class="sw" style="background:#3aa260"></span>Papunesia</div>
+      <div class="koppen-row"><span class="sw" style="background:#9b59b6"></span>North America</div>
+      <div class="koppen-row"><span class="sw" style="background:#e67e22"></span>South America</div>
     </div>
 
-    <h2>ИИ-эскизы <span class="ai-tag">⚠ AI</span></h2>
+    </details>
+
+    <!-- ────────── БЛОК 2: Историческая динамика (палео + HYDE) ────────── -->
+    <details class="block">
+    <summary class="block-h">Историческая динамика</summary>
+    <div class="muted block-intro">Подложки с временем — независимая ось для каждой. Радио продолжает группу из блока выше: при выборе здесь — отключается там.</div>
+    <details style="margin:4px 0 8px;font-size:11px;color:#aaa;line-height:1.4;">
+      <summary style="cursor:pointer;color:#f6c14b;">⚠ ограничения палео-данных</summary>
+      <div style="margin:4px 0 0 8px;">
+        <strong>Точность ~500 км / 1000 лет</strong> — макрорегиональная, не для точки.
+        <ul style="margin:3px 0 3px 14px;padding:0;">
+          <li>CHELSA-TraCE21k: downscaling модели TraCE-21ka (CCSM3, шаг 100 лет) на сетку WorldClim 1970–2000.</li>
+          <li>Шельфы и береговые линии — современные (Берингия / Сахул на LGM не учтены).</li>
+          <li>Decadal events (8.2 ka, Younger Dryas, средневек. оптимум) сглажены.</li>
+          <li>Beyer 2020 ≠ CHELSA: разные модели (HadCM3 vs CCSM3), детали могут расходиться.</li>
+          <li>HYDE 3.3: реконструкция населения/пашни — модельная, до 1500 BCE крупные ошибки.</li>
+        </ul>
+        Хорошо для континентальных паттернов (LGM-тайга в Москве, влажная Сахара 6 kyr, тренды LIA).
+        Не для цитирования конкретных значений T/P в точке.
+      </div>
+    </details>
+    <div class="bg-radios">
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="paleo">
+        <span>Палеоклимат (CHELSA-TraCE21k, 21 kyr BP → 1990)</span>
+      </label>
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="paleo_biomes">
+        <span>Палео-биомы (Beyer 2020, BIOME4, 22 kyr BP → 1990)</span>
+      </label>
+      <label class="bg-radio">
+        <input type="radio" name="bg-layer" value="hyde">
+        <span>Землепользование (HYDE 3.3)</span>
+      </label>
+    </div>
+    <div class="bg-info">
+      <div class="bg-sub" id="bg-sub-paleo" style="display:none">
+        <div class="chip-row"><span class="chip-row-label">перем:</span><div class="chip-cell">
+          <button type="button" class="chip paleo-chip" data-var="koppen">Кеппен</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_1">средняя T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_4">сезонность T</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_12">∑ осадков</button>
+          <button type="button" class="chip paleo-chip" data-var="bio_15">сезонность P</button>
+        </div></div>
+        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
+        <input type="range" id="paleo-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
+        <datalist id="paleo-stops"></datalist>
+        <div id="paleo-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
+        <div id="paleo-data-status" class="muted" style="font-size:10px;margin-top:2px;"></div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="paleo-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+      </div>
+      <div class="bg-sub" id="bg-sub-paleo_biomes" style="display:none">
+        <div class="muted" style="font-size:11px;">Год:</div>
+        <input type="range" id="beyer-slider" min="0" max="14" value="14" step="1" style="width:100%;" list="paleo-stops">
+        <div id="beyer-year-label" style="font-size:12px;margin-top:2px;color:#cfcfcf;">1990 CE</div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="beyer-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+        <div class="koppen-legend" style="margin-top:6px;font-size:10px;">
+          <div class="muted" style="margin-bottom:4px;">BIOME4 (Beyer 2020):</div>
+          <div class="koppen-row"><span class="sw" style="background:#0a6b1a"></span>1 трoп. вечнозелёный лес</div>
+          <div class="koppen-row"><span class="sw" style="background:#5db95e"></span>4 умер. широколиственный</div>
+          <div class="koppen-row"><span class="sw" style="background:#3a7a4a"></span>5 умер. хвойный</div>
+          <div class="koppen-row"><span class="sw" style="background:#1f5e58"></span>10 тайга</div>
+          <div class="koppen-row"><span class="sw" style="background:#cdb04a"></span>12 саванна</div>
+          <div class="koppen-row"><span class="sw" style="background:#d4b450"></span>20 умер. луга/степь</div>
+          <div class="koppen-row"><span class="sw" style="background:#e8d28a"></span>21 пустыня</div>
+          <div class="koppen-row"><span class="sw" style="background:#a8b5b0"></span>22 степная тундра</div>
+          <div class="koppen-row"><span class="sw" style="background:#b8c4be"></span>24 карликовый кустарник тундры</div>
+          <div class="koppen-row"><span class="sw" style="background:#f0f0f0"></span>28 ледник</div>
+        </div>
+      </div>
+      <div class="bg-sub" id="bg-sub-hyde" style="display:none">
+        <div class="chip-row"><span class="chip-row-label">перем:</span><div class="chip-cell">
+          <button type="button" class="chip hyde-chip" data-var="popd">население</button>
+          <button type="button" class="chip hyde-chip" data-var="cropland">пашня</button>
+          <button type="button" class="chip hyde-chip" data-var="grazing">пастбища</button>
+        </div></div>
+        <div class="muted" style="font-size:11px;margin-top:6px;">Год:</div>
+        <input type="range" id="hyde-slider" min="0" max="8" value="8" step="1" style="width:100%;" list="hyde-stops">
+        <datalist id="hyde-stops"></datalist>
+        <div id="hyde-year-info" style="font-size:12px;margin-top:2px;color:#cfcfcf;"></div>
+        <label style="margin-top:6px;display:block;">
+          <input type="checkbox" id="hyde-sync-era" checked>
+          <span style="font-size:11px;">синхронизировать с эпохой</span>
+        </label>
+      </div>
+    </div>
+    </details>
+
+    <!-- ────────── БЛОК 3: Народы и культуры эпохи ────────── -->
+    <details class="block">
+    <summary class="block-h">Народы и культуры эпохи</summary>
+    <div class="muted block-intro">Поселения, культуры, кочевые маршруты, морские пути. Привязаны к выбранной эпохе. По умолчанию выключено — выберите эпоху и нажмите «Все» в списке культур.</div>
+
+    <h3>Хронология</h3>
+    <select id="chronology-select"></select>
+    <div id="chronology-desc" class="muted" style="margin-top:2px;font-size:11px;"></div>
+
+    <h3>Эпоха</h3>
+    <select id="era-select"></select>
+    <div id="era-dates" class="muted" style="margin-top:2px;"></div>
+    <div class="muted" id="era-desc" style="margin-top:3px;font-size:11px;line-height:1.4;"></div>
+    <div class="muted" style="margin-top:3px;font-size:11px;">← → переключают эпохи</div>
+    <label style="margin-top:6px;">
+      <input type="checkbox" id="strict-dating">
+      <span style="font-size:11px;">Строгая датировка (только полностью внутри эпохи)</span>
+    </label>
+    <label>
+      <input type="checkbox" id="overlap-opacity" checked>
+      <span style="font-size:11px;">Прозрачность точки по доле пересечения с эпохой</span>
+    </label>
+
+    <h3>Культуры эпохи (heatmap)</h3>
+    <div class="culture-bulk">
+      <button type="button" id="cultures-all">Все</button>
+      <button type="button" id="cultures-none">Никто</button>
+    </div>
+    <div id="culture-list"></div>
+
+    <h3>ИИ-эскизы <span class="ai-tag">⚠ AI</span></h3>
     <div class="muted" style="font-size:11px;margin-bottom:4px;">
       Контуры нарисованы Claude по памяти, без сверки с атласами.
       Эскиз для разведки, не научный источник.
@@ -307,14 +500,23 @@
     <div class="help">
       Двойной клик в любой точке карты — климатограф T и осадков по 12 месяцам.
     </div>
+    </details>
   </div>
+
+  <div id="hover-tooltip" style="
+    position: absolute; pointer-events: none; z-index: 11; display: none;
+    background: rgba(20,20,20,0.95); color: #eaeaea;
+    padding: 6px 10px; border-radius: 4px;
+    font-size: 12px; line-height: 1.45; max-width: 320px;
+    white-space: pre-line;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.55);
+  "></div>
 
   <div id="climatograph">
     <div class="head">
       <strong id="climatograph-title">Климатограф</strong>
       <span class="close" onclick="document.getElementById('climatograph').style.display='none'">×</span>
     </div>
-    <div id="climatograph-context" style="font-size:13px;line-height:1.65;margin-bottom:8px;color:#e6e6e6;"></div>
     <div class="charts-row">
       <canvas id="climatograph-canvas" width="400" height="220"></canvas>
     </div>
@@ -323,7 +525,8 @@
       <canvas id="climatograph-polar" width="400" height="280"></canvas>
       <div id="polar-tooltip"></div>
     </div>
-    <div class="muted" id="climatograph-source"></div>
+    <div id="climatograph-context" style="font-size:13px;line-height:1.65;margin-top:8px;color:#e6e6e6;"></div>
+    <div id="climatograph-source" style="font-size:10px;color:#666;margin-top:4px;"></div>
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>

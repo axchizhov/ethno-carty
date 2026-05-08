@@ -19,46 +19,27 @@ import tempfile
 from pathlib import Path
 
 import typer
-from shapely.geometry import Point, shape
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTLEMENTS_DIR = ROOT / "catalog" / "settlements"
 CULTURES_DIR = ROOT / "catalog" / "cultures"
 NOMADIC_DIR = ROOT / "catalog" / "nomadic"
 MARITIME_DIR = ROOT / "catalog" / "maritime"
-REGIONS_FILE = ROOT / "catalog" / "regions.geojson"
 GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 MINERALS_FILE = ROOT / "data" / "processed" / "minerals.geojson"
+GEOEPR_FILE = ROOT / "data" / "processed" / "geoepr.geojson"
+MURDOCK_FILE = ROOT / "data" / "processed" / "murdock.geojson"
+GLOTTOLOG_LANGUAGES_FILE = ROOT / "data" / "processed" / "glottolog_languages.geojson"
 OSM_HISTORIC_FILE = ROOT / "catalog" / "raw" / "osm_historic.geojson"
 PMTILES_DIR = ROOT / "data" / "pmtiles"
 OSM_RELEVANT_TAGS = {"archaeological_site", "fort"}
 
 
-def _load_regions() -> list[tuple[str, "shape"]]:
-    """Список (region_id, shapely-геометрия) для PIP-тестов."""
-    if not REGIONS_FILE.exists():
-        return []
-    data = json.loads(REGIONS_FILE.read_text())
-    out = []
-    for feat in data.get("features", []):
-        rid = feat["properties"].get("region_id")
-        if rid:
-            out.append((rid, shape(feat["geometry"])))
-    return out
-
-
-def _region_at(lon: float, lat: float, regions: list) -> str:
-    p = Point(lon, lat)
-    for rid, geom in regions:
-        if geom.contains(p) or geom.touches(p):
-            return rid
-    return ""
-
 app = typer.Typer(add_completion=False, help=__doc__)
 
 
-def _settlements_to_geojson(out_path: Path, regions: list) -> int:
+def _settlements_to_geojson(out_path: Path) -> int:
     features = []
     for csv_path in sorted(SETTLEMENTS_DIR.glob("*.csv")):
         # era_id выводится из имени файла: era_B_rus_8_10c.csv → era_b
@@ -73,7 +54,6 @@ def _settlements_to_geojson(out_path: Path, regions: list) -> int:
                 props = {
                     **row,
                     "era_id": era_id,
-                    "region_id": _region_at(lon, lat, regions),
                 }
                 # числа в свойствах
                 for k in ("date_start", "date_end", "pop_estimate"):
@@ -174,8 +154,9 @@ def _era_id_from_filename(stem: str) -> str:
 
 def _run_tippecanoe(
     settlements_gj: Path, cultures_gj: Path, nomadic_gj: Path, maritime_gj: Path,
-    regions_gj: Path, geography_gj: Path, osm_gj: Path, biomes_gj: Path,
-    minerals_gj: Path, out_pmtiles: Path
+    geography_gj: Path, osm_gj: Path, biomes_gj: Path,
+    minerals_gj: Path, geoepr_gj: Path, murdock_gj: Path,
+    glottolog_lang_gj: Path, out_pmtiles: Path
 ) -> None:
     if shutil.which("tippecanoe") is None:
         raise RuntimeError("tippecanoe не найден. Установи: brew install tippecanoe")
@@ -193,11 +174,13 @@ def _run_tippecanoe(
         "-L", json.dumps({"file": str(cultures_gj), "layer": "cultures"}),
         "-L", json.dumps({"file": str(nomadic_gj), "layer": "nomadic"}),
         "-L", json.dumps({"file": str(maritime_gj), "layer": "maritime"}),
-        "-L", json.dumps({"file": str(regions_gj), "layer": "regions"}),
         "-L", json.dumps({"file": str(geography_gj), "layer": "geography"}),
         "-L", json.dumps({"file": str(osm_gj), "layer": "osm_historic"}),
         "-L", json.dumps({"file": str(biomes_gj), "layer": "biomes"}),
         "-L", json.dumps({"file": str(minerals_gj), "layer": "minerals"}),
+        "-L", json.dumps({"file": str(geoepr_gj), "layer": "ethnic_groups"}),
+        "-L", json.dumps({"file": str(murdock_gj), "layer": "murdock"}),
+        "-L", json.dumps({"file": str(glottolog_lang_gj), "layer": "glottolog_languages"}),
     ]
     subprocess.run(cmd, check=True)
 
@@ -205,26 +188,19 @@ def _run_tippecanoe(
 @app.command()
 def main() -> None:
     PMTILES_DIR.mkdir(parents=True, exist_ok=True)
-    regions = _load_regions()
-    typer.echo(f"  • regions:     {len(regions)} макрозон")
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         s_gj = tmp_path / "settlements.geojson"
         c_gj = tmp_path / "cultures.geojson"
         n_gj = tmp_path / "nomadic.geojson"
         m_gj = tmp_path / "maritime.geojson"
-        r_gj = tmp_path / "regions.geojson"
         g_gj = tmp_path / "geography.geojson"
         o_gj = tmp_path / "osm_historic.geojson"
         b_gj = tmp_path / "biomes.geojson"
-        n_s = _settlements_to_geojson(s_gj, regions)
+        n_s = _settlements_to_geojson(s_gj)
         n_c = _cultures_to_geojson(c_gj)
         n_n = _nomadic_to_geojson(n_gj)
         n_m = _maritime_to_geojson(m_gj)
-        if REGIONS_FILE.exists():
-            shutil.copy(REGIONS_FILE, r_gj)
-        else:
-            r_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
         if GEOGRAPHY_FILE.exists():
             shutil.copy(GEOGRAPHY_FILE, g_gj)
             n_g = len(json.loads(GEOGRAPHY_FILE.read_text()).get("features", []))
@@ -245,6 +221,27 @@ def main() -> None:
         else:
             mn_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
             n_mn = 0
+        ep_gj = tmp_path / "geoepr.geojson"
+        if GEOEPR_FILE.exists():
+            shutil.copy(GEOEPR_FILE, ep_gj)
+            n_ep = len(json.loads(GEOEPR_FILE.read_text()).get("features", []))
+        else:
+            ep_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_ep = 0
+        mu_gj = tmp_path / "murdock.geojson"
+        if MURDOCK_FILE.exists():
+            shutil.copy(MURDOCK_FILE, mu_gj)
+            n_mu = len(json.loads(MURDOCK_FILE.read_text()).get("features", []))
+        else:
+            mu_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_mu = 0
+        gll_gj = tmp_path / "glottolog_languages.geojson"
+        if GLOTTOLOG_LANGUAGES_FILE.exists():
+            shutil.copy(GLOTTOLOG_LANGUAGES_FILE, gll_gj)
+            n_gll = len(json.loads(GLOTTOLOG_LANGUAGES_FILE.read_text()).get("features", []))
+        else:
+            gll_gj.write_text(json.dumps({"type": "FeatureCollection", "features": []}))
+            n_gll = 0
         typer.echo(f"  • settlements:  {n_s} точек")
         typer.echo(f"  • cultures:     {n_c} полигонов")
         typer.echo(f"  • nomadic:      {n_n} объектов")
@@ -253,8 +250,11 @@ def main() -> None:
         typer.echo(f"  • osm_historic: {n_o} объектов (archaeological_site + fort)")
         typer.echo(f"  • biomes:       {n_b} экорегионов (RESOLVE/WWF)")
         typer.echo(f"  • minerals:     {n_mn} месторождений (USGS MRDS)")
+        typer.echo(f"  • ethnic_groups:{n_ep} групп GeoEPR-2021 (CC-BY-NC)")
+        typer.echo(f"  • murdock:      {n_mu} обществ Ethnographic Atlas 1967 (D-PLACE, CC0)")
+        typer.echo(f"  • glottolog:    {n_gll} точек языков (Glottolog, CC-BY)")
         out = PMTILES_DIR / "vectors.pmtiles"
-        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, r_gj, g_gj, o_gj, b_gj, mn_gj, out)
+        _run_tippecanoe(s_gj, c_gj, n_gj, m_gj, g_gj, o_gj, b_gj, mn_gj, ep_gj, mu_gj, gll_gj, out)
         typer.echo(f"  ✓ {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.2f} МБ)")
 
 

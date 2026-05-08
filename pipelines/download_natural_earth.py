@@ -36,6 +36,7 @@ ARCHIVES = {
     "marine_polys":   f"{NACISCDN}/physical/ne_10m_geography_marine_polys.zip",
     "borders":        f"{NACISCDN}/cultural/ne_10m_admin_0_boundary_lines_land.zip",
     "countries":      f"{NACISCDN}/cultural/ne_10m_admin_0_countries.zip",
+    "roads":          f"{NACISCDN}/cultural/ne_10m_roads.zip",
 }
 
 # Главные fields для каждой категории
@@ -46,6 +47,7 @@ REGION_FIELDS = ["name", "name_ru", "featurecla", "region", "scalerank"]
 PHYSICAL_FIELDS = ["name", "name_ru", "featurecla", "region", "scalerank", "min_zoom"]
 MARINE_FIELDS = ["name", "name_ru", "featurecla", "scalerank", "min_zoom"]
 BORDER_FIELDS = ["featurecla", "min_zoom"]
+ROAD_FIELDS = ["type", "scalerank", "continent", "name"]
 COUNTRY_FIELDS = ["name", "name_ru", "name_long", "admin", "iso_a3", "continent", "subregion"]
 
 # Группировка featurecla → наш geo_type для физических зон
@@ -245,10 +247,17 @@ def main() -> None:
     borders = _clip_to_bbox(_read_shp(folders["borders"], BORDER_FIELDS))
     countries = _clip_to_bbox(_read_shp(folders["countries"], COUNTRY_FIELDS))
 
+    # Современные дороги: всё кроме Track / Beltway / Ferry / Bypass —
+    # это мелочь, для глобального ориентира не нужны.
+    roads_all = _read_shp(folders["roads"], ROAD_FIELDS)
+    road_drop = {"Track", "Beltway", "Bypass", "Ferry Route", "Ferry, seasonal"}
+    roads = _clip_to_bbox(roads_all[~roads_all["type"].astype(str).isin(road_drop)])
+
     typer.echo(
         f"  rivers={len(rivers)}, lakes={len(lakes)}, cities={len(cities)}, "
         f"physical={len(physical)}, marine={len(marine)}, "
-        f"borders={len(borders)}, countries={len(countries)}"
+        f"borders={len(borders)}, countries={len(countries)}, "
+        f"roads={len(roads)}"
     )
 
     features = []
@@ -256,6 +265,7 @@ def main() -> None:
     features += _to_features(lakes,  "lake",         ["name_ru", "name"])
     features += _to_features(cities, "city",         ["name_ru", "name", "nameascii"])
     features += _to_features(marine, "marine",       ["name_ru", "name"])
+    features += _to_features(roads,  "road",         ["name", "type"])
     arrows = _rivers_to_arrows(rivers, step_deg=0.9)
     features += arrows
     typer.echo(f"  river_arrows={len(arrows)}")

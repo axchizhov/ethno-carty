@@ -128,58 +128,112 @@ const LAYER_PALETTES = {
   prec_07:  { cmap: 'YlGnBu', vmin: 0,   vmax: 250,  unit: 'мм' },
   bio_1:    { cmap: 'RdBu_r', vmin: -20, vmax: 30,   unit: '°C' },
   bio_4:    { cmap: 'viridis',vmin: 0,   vmax: 1500, unit: '×100 °C' },
-  bio_5:    { cmap: 'RdBu_r', vmin: -10, vmax: 45,   unit: '°C' },
-  bio_6:    { cmap: 'RdBu_r', vmin: -50, vmax: 20,   unit: '°C' },
   bio_7:    { cmap: 'viridis',vmin: 5,   vmax: 70,   unit: '°C' },
-  bio_8:    { cmap: 'RdBu_r', vmin: -30, vmax: 35,   unit: '°C' },
-  bio_9:    { cmap: 'RdBu_r', vmin: -30, vmax: 35,   unit: '°C' },
-  bio_10:   { cmap: 'RdBu_r', vmin: -10, vmax: 35,   unit: '°C' },
-  bio_11:   { cmap: 'RdBu_r', vmin: -50, vmax: 30,   unit: '°C' },
   bio_12:   { cmap: 'YlGnBu', vmin: 0,   vmax: 3000, unit: 'мм' },
   bio_13:   { cmap: 'YlGnBu', vmin: 0,   vmax: 700,  unit: 'мм' },
   bio_14:   { cmap: 'YlGnBu', vmin: 0,   vmax: 100,  unit: 'мм' },
   bio_15:   { cmap: 'magma',  vmin: 0,   vmax: 200,  unit: 'CV %' },
-  bio_16:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
-  bio_17:   { cmap: 'YlGnBu', vmin: 0,   vmax: 300,  unit: 'мм' },
-  bio_18:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
-  bio_19:   { cmap: 'YlGnBu', vmin: 0,   vmax: 1500, unit: 'мм' },
-  gdd10:    { cmap: 'inferno',vmin: 0,   vmax: 6000, unit: '°C·сут' },
   veg_days: { cmap: 'viridis',vmin: 0,   vmax: 365,  unit: 'дней' },
   aridity:  { cmap: 'BrBG',   vmin: 0,   vmax: 2,    unit: 'P/PET' },
   elevation:{ cmap: 'terrain',vmin: -500,vmax: 5000, unit: 'м'      },
   slope:    { cmap: 'magma',  vmin: 0,   vmax: 30,   unit: '°'      },
 };
 
-// Краткие пояснения для каждого климат-слоя (показываются под селектором).
+// Описания слоёв. Маркированные пункты для быстрого сканирования.
 const LAYER_DESCRIPTIONS = {
-  none:     'Климатический слой отключён — видна только подложка (рельеф, реки, города и т. д.).',
-  koppen:   'Классификация Кеппена-Гейгера, 31 класс. Объединяет температурный режим и осадки в типологию пригодности для растительности и хозяйства.',
-  tavg_01:  'Средняя T января (°C). Зимний минимум для северного полушария — критическая нагрузка на людей и скот.',
-  tavg_07:  'Средняя T июля (°C). Летняя кульминация в северном полушарии.',
-  prec_07:  'Осадки июля (мм). Главный месяц вегетационного периода для большинства зерновых.',
-  bio_1:    'bio1: среднегодовая температура (°C). Базовый уровень тепла.',
-  bio_4:    'bio4: сезонность температуры (стд. отклонение × 100). Высокая → континентальный климат с резкими переходами.',
-  bio_5:    'bio5: T самого тёплого месяца (°C). Приближённо из tavg.',
-  bio_6:    'bio6: T самого холодного месяца (°C). Критическая зимняя нагрузка.',
-  bio_7:    'bio7: годовой размах T (°C, bio5 − bio6). Континентальность климата.',
-  bio_8:    'bio8: средняя T самого влажного квартала (°C). Связь тепла и осадков.',
-  bio_9:    'bio9: средняя T самого сухого квартала (°C).',
-  bio_10:   'bio10: средняя T самого тёплого квартала (°C).',
-  bio_11:   'bio11: средняя T самого холодного квартала (°C). Зимний холодный пояс.',
-  bio_12:   'bio12: годовые осадки (мм). Общая увлажнённость.',
-  bio_13:   'bio13: осадки самого влажного месяца (мм). Пиковая увлажнённость.',
-  bio_14:   'bio14: осадки самого сухого месяца (мм). Критический минимум для богарного земледелия (нужно ≥30 мм).',
-  bio_15:   'bio15: сезонность осадков (коэф. вариации %). Высокий → выраженные сухой и влажный сезоны.',
-  bio_16:   'bio16: осадки самого влажного квартала (мм).',
-  bio_17:   'bio17: осадки самого сухого квартала (мм). Длительность сухого сезона.',
-  bio_18:   'bio18: осадки самого тёплого квартала (мм). Летние дожди → возможность богарного земледелия зерновых.',
-  bio_19:   'bio19: осадки самого холодного квартала (мм). Зимние осадки → снежный покров.',
-  gdd10:    'Сумма активных температур (T>10°C × 30 дней/мес). Овёс <1500, рожь 1500–1800, пшеница 1800–2200, кукуруза >2400 °C·сут.',
-  veg_days: 'Длина вегетационного периода (приближённо: дней с T>5°C, по 30 на месяц).',
-  aridity:  'Индекс аридности P/PET (Торнтуэйт). <0.5 — сухо, 0.5–1 — субгумидно, >1 — гумидно.',
-  elevation:'Высота над уровнем моря (GMTED2010 30 arc-sec, ~1 км). От -500 (Каспий) до 5000 м (Тибет, Анды).',
-  slope:    'Крутизна склона (°), посчитана из GMTED2010 центральными разностями. Влияет на хозяйственную пригодность и эрозию.',
-  soiltype: 'Категориальный тип почвы по WRB (ISRIC SoilGrids 2017, 250m). 32 класса: чернозёмы, подзолы, бурые лесные, песчаные, аллювиальные, глеевые, торфяники, мерзлота, тропические ферральсоли и т. д.',
+  none:     'Подложка отключена — видна только базовая геометрия карты.',
+  koppen:   'Кеппен-Гейгер, 31 класс (Peel et al. 2007). Тип. пригодности для растительности и хозяйства.\n\n' +
+            'Этногр. (хоз.-культ. типы Андрианова / Чебоксарова):\n' +
+            '• BSh/BSk — кочевое скотоводство\n' +
+            '• Cfb — раннее земледелие и города\n' +
+            '• Dfb/Dfc — лес. хозяйство, оленеводство\n' +
+            '• Af/Am — собирательство, подсечно-огневое',
+  bio_1:    'Среднегодовая T (°C). Базовый уровень тепла.\n\n' +
+            'Социол.:\n' +
+            '• < −5 °C — пояс выживания (запасы, зимовья)\n' +
+            '• 5–15 °C — оптимум цивилизаций (Среди­земн., Сев. Китай)\n' +
+            '• > 25 °C — тропики, иная демография',
+  tavg_01:  'T января (°C). Зимний экстремум.\n\n' +
+            'Этногр.:\n' +
+            '• < −30 °C — обязат. зимовки, летники (Сев. народы)\n' +
+            '• −20 °C — порог стационарного скотоводства\n' +
+            '• > +5 °C — круглогодичное земледелие',
+  tavg_07:  'T июля (°C). Летняя кульминация.\n\n' +
+            'Этногр.:\n' +
+            '• < 12 °C — лимит даже скороспелых зерновых\n' +
+            '• 15–20 °C — северные хлеба (рожь, ячмень, овёс)\n' +
+            '• 20–25 °C — пшеница и виноград\n' +
+            '• > 30 °C — тепловой стресс, ночные работы',
+  bio_7:    'Годовой размах T (°C, max − min). Континентальность.\n\n' +
+            'Этногр.:\n' +
+            '• до 15 °C — морские / тропические (Полинезия, Япония, Атлантика)\n' +
+            '• 30–50 °C — переходно-конт. (Русь, Анатолия)\n' +
+            '• > 55 °C — резко-конт. (Якутия, Казахстан): сезонный зимник/летник',
+  bio_12:   'Годовая сумма осадков (мм). Общая увлажнённость.\n\n' +
+            'Социол.:\n' +
+            '• < 250 мм — кочевье, рискованное земледелие\n' +
+            '• 250–500 мм — богара на чернозёмах (Понтика, Канзас)\n' +
+            '• 500–1000 мм — устойчивое земледелие\n' +
+            '• > 1500 мм — тропич. рисосеящие ирригац. общества',
+  prec_07:  'P июля (мм). Главный месяц вегетации в Сев. полушарии.\n\n' +
+            'Этногр.:\n' +
+            '• летне-влажные континентальные → рожь, пшеница без полива\n' +
+            '• летне-сухие средиземноморские → ирригация, виноград, олива',
+  bio_13:   'P самого влажного месяца (мм). Пик дождей / муссона.',
+  bio_14:   'P самого сухого месяца (мм). Длительность засухи.\n\n' +
+            'Этногр.:\n' +
+            '• 0 мм — выраж. сухой сезон, муссонные общества (Индия, Зап. Африка)\n' +
+            '• > 30 мм — равномерные осадки, нет миграц. цикла',
+  bio_15:   'Сезонность P (CV, %). Высокий → выраж. сухой и влажный сезоны.\n\n' +
+            'Этногр.:\n' +
+            '• высокая → муссон, рисоводство в дельте, коллект. ирригация\n' +
+            '• низкая → равномерное хоз-во без сезонных миграций',
+  veg_days: 'Длина вегетац. периода (дней с T>5 °C).\n\n' +
+            'Этногр.:\n' +
+            '• < 120 — олений пояс, охота, очаговое скотоводство\n' +
+            '• 120–180 — северные зерновые\n' +
+            '• 180–240 — устойч. крестьянские общества\n' +
+            '• > 240 — двойной урожай в год',
+  aridity:  'Индекс аридности P/PET (Торнтуэйт).\n\n' +
+            'Этногр./социол.:\n' +
+            '• < 0.5 — кочевые / оазисные общества\n' +
+            '• 0.5–1 — граница кочевых и оседлых (Вел. кит. стена, Понт. лимес)\n' +
+            '• > 1 — стабильное земледелие, города',
+  elevation:'Высота над ур. моря (GMTED2010 30″).\n\n' +
+            'Этногр.:\n' +
+            '• > 2500 м — горная адаптация, террасы, спец. животноводство\n' +
+            '• 800–2500 м — пограничные убежища (Кавказ, Балканы, Альпы)\n' +
+            '• < 800 м — плотные земледельч. популяции',
+  slope:    'Крутизна склона (°), из GMTED2010.\n\n' +
+            'Этногр.:\n' +
+            '• > 15° — пастбища или лес, не пашня\n' +
+            '• 5–15° — пахота с эрозией, нужны террасы\n' +
+            '• < 5° — основа пахотных хозяйств',
+  soiltype: 'Тип почвы по WRB (ISRIC SoilGrids 2017, 250m). 32 класса.\n\n' +
+            'Этногр.:\n' +
+            '• чернозёмы — «хлебный пояс» (Понтика, Вел. равнины, Пампа)\n' +
+            '• подзолы — лимит на двупольную, нужны удобрения\n' +
+            '• ферральсоли — латеритный пояс, быстрое выщелачивание\n' +
+            '• глеесоли / торфы — болотистые убежища (Полесье, Финляндия)',
+  biomes:   'RESOLVE Ecoregions 2017, биомы Olson 2001 (14 классов; Dinerstein et al. 2017).\n\n' +
+            'Этногр. (базовая среда):\n' +
+            '• саванны → скотоводство\n' +
+            '• тайга → охота-собират., пушной промысел\n' +
+            '• степь → кочевое лошадное скотоводство\n' +
+            '• широколиств. леса → земледелие\n\n' +
+            'Murdock Atlas хорошо проецируется на биомы.',
+  ethnic:   'Geo-EPR-2021 (ETH Zürich; Cederman, Wimmer, Min 2010). Политически релевантные этнич. группы 1946+.\n\n' +
+            'Социол.:\n' +
+            '• ключ. количеств. инструмент в исследованиях этнополит. конфликтов и распада многонац. государств\n' +
+            '• статусы EPR: monopoly / dominant / senior / junior / powerless / discriminated\n' +
+            '• применим только к XX–XXI вв.',
+  paleo_biomes: 'Beyer 2020 палеобиомы (BIOME4, 28 классов). Реконструкция растительности за последние 22 kyr с шагом ~1000 лет.\n' +
+            'Источник: Beyer R., Krapp M., Manica A. 2020, Sci. Data 7:236; CC-BY 4.0.\n\n' +
+            'Этногр.:\n' +
+            '• сдвиг тайги/тундры на юг в LGM объясняет, где жили мамонтовые охотники\n' +
+            '• рефугиумы умеренных лесов в LGM (Балканы, Кавказ, Альпы) — важны для филогеографии видов и людей\n' +
+            '• появление лесов в голоцене (Cfb, Dfb) — основа неолитизации Европы\n' +
+            '• сахельские саванны 6 kyr BP были влажнее → Зелёный Сахара',
 };
 
 function colorOf(cultureId) {
@@ -196,7 +250,7 @@ const map = new maplibregl.Map({
   style: './style.json',
   center: [40, 58],
   zoom: 3.5,
-  maxZoom: 10,
+  maxZoom: 18,
   minZoom: 1,
   hash: true,
 });
@@ -207,24 +261,68 @@ map.keyboard.disable();
 
 // 3. Состояние UI
 let currentEra = 'kievan_rus';   // в russia-хронологии
-let currentLayer = 'none';
+let currentLayer = 'bio_1';      // активная переменная для bgLayer ∈ {climate, paleo}
+let bgLayer = 'none';            // none | climate | paleo | biomes | hyde | ethnic
 let currentChronology = 'russia';
 let chronologies = [];
 let eras = [];
-let regions = [];
-const enabledCultures = new Set(Object.keys(CULTURE_COLORS));
+// По умолчанию культурный слой выключен — пользователь открывает блок
+// «Народы и культуры эпохи» и нажимает «Все» / выбирает культуры явно.
+const enabledCultures = new Set();
 let aiPolygonsVisible = false;
 let nomadicVisible = false;
 let maritimeVisible = false;
-let regionsVisible = false;
 let geographyVisible = true;
 let geographyClickable = false;
 let bordersVisible = false;
 let osmHistoricVisible = false;
-let biomesVisible = false;
 let mineralsVisible = false;
-let hydeVisible = false;
+let murdockVisible = false;
+let glottologVisible = false;
+let paleoSyncEra = true;
+let paleoYearCe = 1990;
+let timeAxis = [];  // загружается с /time_axis
 let hydeVar = 'popd';
+let hydeYearIdx = 8;       // индекс в HYDE_YEARS (8 = 2000 CE по умолчанию)
+let hydeSyncEra = true;    // снимается, когда пользователь двигает слайдер вручную
+let beyerYearCe = 1990;    // активный year_ce для Beyer-палеобиомов
+let beyerSyncEra = true;
+// Переменные, валидные для палео-подложки.
+// koppen — отдельный pmtiles 'koppen_paleo_<year>.pmtiles' (Кеппен, рассчит. из tas/pr).
+// bio_*  — pmtiles 'bio_X_paleo_<year>.pmtiles'.
+const PALEO_VARS = new Set(['koppen', 'bio_1', 'bio_4', 'bio_12', 'bio_15']);
+// Все климатические переменные — порядок задаёт валидность для bgLayer='climate'.
+const CLIMATE_VARS = [
+  'koppen',
+  'bio_1', 'tavg_01', 'tavg_07', 'bio_7',
+  'bio_12', 'prec_07', 'bio_13', 'bio_14', 'bio_15',
+  'veg_days', 'aridity',
+  'elevation', 'slope',
+  'soiltype',
+];
+
+// Порядок чипов в block 1 для навигации ↑↓ — соответствует визуальному порядку.
+// Палео/HYDE — отдельные radio в block 2, не попадают в стрелочный цикл.
+const BG_CHIP_ORDER = [
+  { bg: 'none' },
+  { bg: 'climate', var: 'koppen' },
+  { bg: 'biomes' },
+  { bg: 'ethnic' },
+  { bg: 'climate', var: 'bio_1' },
+  { bg: 'climate', var: 'tavg_01' },
+  { bg: 'climate', var: 'tavg_07' },
+  { bg: 'climate', var: 'bio_7' },
+  { bg: 'climate', var: 'bio_12' },
+  { bg: 'climate', var: 'prec_07' },
+  { bg: 'climate', var: 'bio_13' },
+  { bg: 'climate', var: 'bio_14' },
+  { bg: 'climate', var: 'bio_15' },
+  { bg: 'climate', var: 'veg_days' },
+  { bg: 'climate', var: 'aridity' },
+  { bg: 'climate', var: 'elevation' },
+  { bg: 'climate', var: 'slope' },
+  { bg: 'climate', var: 'soiltype' },
+];
 
 // HYDE 3.3 годы и формат имён файлов: hyde_<var>_<label>.pmtiles
 const HYDE_YEARS = [
@@ -239,17 +337,29 @@ const HYDE_YEARS = [
   { year: 2000,   label: '2000AD'  },
 ];
 
-function nearestHydeYear() {
+function nearestHydeIdx() {
   const e = eras.find(x => x.id === currentEra);
-  if (!e) return HYDE_YEARS[HYDE_YEARS.length - 1];
+  if (!e) return HYDE_YEARS.length - 1;
   const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
-  let best = HYDE_YEARS[0];
-  let bestDist = Math.abs(mid - best.year);
-  for (const y of HYDE_YEARS.slice(1)) {
-    const d = Math.abs(mid - y.year);
-    if (d < bestDist) { best = y; bestDist = d; }
+  return _nearestHydeIdxToYear(mid);
+}
+
+function _nearestHydeIdxToYear(year_ce) {
+  let best = 0;
+  let bestDist = Math.abs(year_ce - HYDE_YEARS[0].year);
+  for (let i = 1; i < HYDE_YEARS.length; i++) {
+    const d = Math.abs(year_ce - HYDE_YEARS[i].year);
+    if (d < bestDist) { best = i; bestDist = d; }
   }
   return best;
+}
+
+// Какую HYDE-метку использовать для исторического контекста в правой панели.
+// При bgLayer='hyde' — слайдер HYDE; иначе — ближайшая к палео-году.
+function activeHydeLabel() {
+  if (bgLayer === 'hyde') return HYDE_YEARS[hydeYearIdx].label;
+  const idx = _nearestHydeIdxToYear(paleoYearCe);
+  return HYDE_YEARS[idx].label;
 }
 
 function formatHydeYear(year) {
@@ -261,11 +371,12 @@ function applyHydeLayer() {
   const sourceId = 'hyde-source';
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
-  if (!hydeVisible) return;
-  const yr = nearestHydeYear();
+  if (bgLayer !== 'hyde') return;
+  const yr = HYDE_YEARS[hydeYearIdx] ?? HYDE_YEARS[HYDE_YEARS.length - 1];
   const pmtilesName = `hyde_${hydeVar}_${yr.label}.pmtiles`;
   const yrInfo = document.getElementById('hyde-year-info');
-  if (yrInfo) yrInfo.textContent = `срез: ${formatHydeYear(yr.year)} (ближайший к эпохе)`;
+  if (yrInfo) yrInfo.textContent =
+    formatHydeYear(yr.year) + (hydeSyncEra ? ' (ближайший к эпохе)' : '');
   map.addSource(sourceId, {
     type: 'raster',
     url: `pmtiles:///pmtiles/${pmtilesName}`,
@@ -281,7 +392,30 @@ function applyHydeLayer() {
   }, beforeLayer);
 }
 
+// Beyer 2020 палеобиомы (BIOME4) — растровая подложка по выбранному year_ce.
+function applyBeyerLayer() {
+  const layerId = 'beyer-overlay';
+  const sourceId = 'beyer-source';
+  if (map.getLayer(layerId)) map.removeLayer(layerId);
+  if (map.getSource(sourceId)) map.removeSource(sourceId);
+  if (bgLayer !== 'paleo_biomes') return;
+  const pmtilesName = `biomes_beyer_${beyerYearCe}.pmtiles`;
+  map.addSource(sourceId, {
+    type: 'raster',
+    url: `pmtiles:///pmtiles/${pmtilesName}`,
+    tileSize: 256,
+  });
+  const beforeLayer = map.getLayer('settlements') ? 'settlements' : null;
+  map.addLayer({
+    id: layerId,
+    type: 'raster',
+    source: sourceId,
+    paint: { 'raster-opacity': 0.55 },
+  }, beforeLayer);
+}
+
 const GEOGRAPHY_CLICK_LAYERS = [
+  'geography-rivers-hit',
   'geography-rivers',
   'geography-lakes',
   'geography-cities',
@@ -332,22 +466,21 @@ const MARITIME_LABELS = {
 const eraSelect = document.getElementById('era-select');
 const chronologySelect = document.getElementById('chronology-select');
 const chronologyDesc = document.getElementById('chronology-desc');
-const layerSelect = document.getElementById('layer-select');
 const eraDesc = document.getElementById('era-desc');
 const eraDates = document.getElementById('era-dates');
 const cultureList = document.getElementById('culture-list');
 const showAiPolygons = document.getElementById('show-ai-polygons');
 const showNomadic = document.getElementById('show-nomadic');
 const showMaritime = document.getElementById('show-maritime');
-const showRegions = document.getElementById('show-regions');
 const showGeography = document.getElementById('show-geography');
 const geoClickable = document.getElementById('geo-clickable');
 const showBorders = document.getElementById('show-borders');
 const showOsmHistoric = document.getElementById('show-osm-historic');
-const showBiomes = document.getElementById('show-biomes');
+const showRoads = document.getElementById('show-roads');
+const showSatellite = document.getElementById('show-satellite');
 const showMinerals = document.getElementById('show-minerals');
-const showHyde = document.getElementById('show-hyde');
-const hydeVarSelect = document.getElementById('hyde-var');
+const showMurdock = document.getElementById('show-murdock');
+const showGlottolog = document.getElementById('show-glottolog');
 
 // 4. Загрузка хронологий и эпох с бэкенда
 async function loadChronologies() {
@@ -393,14 +526,69 @@ function rebuildEraSelect() {
   updateEraDesc();
 }
 
-async function loadRegions() {
-  // Регионы загружаются для подписи region_id в попапе поселения и для слоя на карте.
+async function loadTimeAxis() {
   try {
-    const res = await fetch('/regions');
-    regions = await res.json();
+    const res = await fetch('/time_axis');
+    timeAxis = await res.json();
   } catch {
-    regions = [];
+    timeAxis = [];
   }
+  // Заполняем datalist
+  const dl = document.getElementById('paleo-stops');
+  if (dl) {
+    dl.innerHTML = '';
+    timeAxis.forEach((stop, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.label = stop.label;
+      dl.appendChild(opt);
+    });
+  }
+  const slider = document.getElementById('paleo-slider');
+  if (slider) {
+    slider.max = String(Math.max(timeAxis.length - 1, 0));
+    slider.value = String(timeAxis.length - 1);
+  }
+  const bSlider = document.getElementById('beyer-slider');
+  if (bSlider) {
+    bSlider.max = String(Math.max(timeAxis.length - 1, 0));
+    bSlider.value = String(timeAxis.length - 1);
+  }
+  updatePaleoYearLabel();
+  if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
+}
+
+function updatePaleoYearLabel() {
+  const slider = document.getElementById('paleo-slider');
+  const label = document.getElementById('paleo-year-label');
+  const status = document.getElementById('paleo-data-status');
+  if (!slider || !timeAxis.length) return;
+  const idx = +slider.value;
+  const stop = timeAxis[idx];
+  if (!stop) return;
+  paleoYearCe = stop.year_ce;
+  if (label) label.textContent = stop.label + (stop.year_ce === 1990 ? ' (= WorldClim)' : '');
+  if (status) {
+    status.textContent = stop.has_data || stop.year_ce === 1990
+      ? '✓ данные доступны'
+      : '⚠ данные не скачаны (см. backfill CHELSA-TraCE21k)';
+    status.style.color = stop.has_data || stop.year_ce === 1990 ? '#b6e8b6' : '#ffbe0b';
+  }
+}
+
+function paleoNearestForEra() {
+  // year_ce центра эпохи: midpoint of date_start..date_end в era.
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return null;
+  const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
+  if (!timeAxis.length) return null;
+  let best = 0;
+  let bestDist = Math.abs(mid - timeAxis[0].year_ce);
+  for (let i = 1; i < timeAxis.length; i++) {
+    const d = Math.abs(mid - timeAxis[i].year_ce);
+    if (d < bestDist) { best = i; bestDist = d; }
+  }
+  return best;
 }
 
 function formatYear(y) {
@@ -445,6 +633,35 @@ function addHeatmapLayers() {
   }
 }
 
+let strictDating = false;
+let overlapOpacity = true;
+
+// Доля пересечения интервала фичи с интервалом эпохи: 0 (нет общих точек)
+// до 1 (фича полностью внутри эпохи или эпоха внутри фичи).
+function overlapFractionExpr(eraStart, eraEnd) {
+  return ['let',
+    'os', ['max', ['to-number', ['get', 'date_start']], eraStart],
+    'oe', ['min', ['to-number', ['get', 'date_end']],   eraEnd],
+    'd',  ['max', ['-', ['to-number', ['get', 'date_end']], ['to-number', ['get', 'date_start']]], 1],
+    ['/', ['max', ['-', ['var', 'oe'], ['var', 'os']], 0], ['var', 'd']],
+  ];
+}
+
+function settlementOpacityExpr() {
+  if (!overlapOpacity) return 0.95;
+  const e = eras.find(x => x.id === currentEra);
+  if (!e) return 0.95;
+  // Точки с era_id-compat (era_b) — полная opacity (нет дат для оценки).
+  // Иначе — интерполяция: fraction 0 → 0.30, 1 → 0.95.
+  return ['case',
+    ['!', ['all', ['has', 'date_start'], ['has', 'date_end']]], 0.95,
+    ['interpolate', ['linear'], overlapFractionExpr(e.date_start, e.date_end),
+      0, 0.30,
+      1, 0.95,
+    ],
+  ];
+}
+
 function eraIntersectionFilter() {
   const e = eras.find(x => x.id === currentEra);
   if (!e) return ['literal', true];
@@ -452,15 +669,22 @@ function eraIntersectionFilter() {
   // без проверки дат — для backward-compat курированных файлов.
   const compatList = e.era_id_compat || [];
   const eraIdMatch = ['in', ['get', 'era_id'], ['literal', [e.id, ...compatList]]];
-  return ['any',
-    eraIdMatch,
-    ['all',
-      ['has', 'date_start'],
-      ['has', 'date_end'],
-      ['<=', ['to-number', ['get', 'date_start']], e.date_end],
-      ['>=', ['to-number', ['get', 'date_end']], e.date_start],
-    ],
+  // Строгая датировка: оба конца интервала фичи внутри эпохи.
+  // Слабая (default): любое пересечение.
+  const dateMatch = strictDating ? [
+    'all',
+    ['has', 'date_start'],
+    ['has', 'date_end'],
+    ['>=', ['to-number', ['get', 'date_start']], e.date_start],
+    ['<=', ['to-number', ['get', 'date_end']],   e.date_end],
+  ] : [
+    'all',
+    ['has', 'date_start'],
+    ['has', 'date_end'],
+    ['<=', ['to-number', ['get', 'date_start']], e.date_end],
+    ['>=', ['to-number', ['get', 'date_end']],   e.date_start],
   ];
+  return ['any', eraIdMatch, dateMatch];
 }
 
 // 6. Применение фильтров после смены эпохи / культур
@@ -478,6 +702,10 @@ function applyFilters() {
   if (map.getLayer('settlements')) {
     map.setFilter('settlements', ['all', eraFilter, cultureSetFilter]);
     map.setFilter('settlements-labels', ['all', eraFilter, cultureSetFilter]);
+    // Прозрачность по доле пересечения с эпохой
+    try {
+      map.setPaintProperty('settlements', 'circle-opacity', settlementOpacityExpr());
+    } catch (e) { /* expression может не сработать на пустых данных */ }
     // Раскраска кружков по культуре
     map.setPaintProperty('settlements', 'circle-color',
       ['match', ['get', 'culture_id'],
@@ -518,11 +746,6 @@ function applyFilters() {
     map.setFilter(layerId, eraFilter);
     map.setLayoutProperty(layerId, 'visibility', maritimeVisible ? 'visible' : 'none');
   }
-  // Слой регионов
-  for (const lid of ['regions-fill', 'regions-outline', 'regions-labels']) {
-    if (!map.getLayer(lid)) continue;
-    map.setLayoutProperty(lid, 'visibility', regionsVisible ? 'visible' : 'none');
-  }
   // Слой современной географии
   const geoLayers = [
     'geography-marine',
@@ -532,7 +755,7 @@ function applyFilters() {
     'geography-tundra',
     'geography-physical-labels',
     'geography-lakes',
-    'geography-rivers', 'geography-river-arrows', 'geography-river-labels',
+    'geography-rivers', 'geography-rivers-hit', 'geography-river-arrows', 'geography-river-labels',
     'geography-cities', 'geography-city-labels',
   ];
   for (const lid of geoLayers) {
@@ -575,30 +798,49 @@ function setAllCultures(enabled) {
 document.getElementById('cultures-all').addEventListener('click', () => setAllCultures(true));
 document.getElementById('cultures-none').addEventListener('click', () => setAllCultures(false));
 
-// 8. Климатический слой
+// 8. Климатический слой (climate / paleo подложки).
+// Pending counter — несколько вызовов могут перекрываться, индикатор гасим
+// только когда все завершились.
+let _climatePending = 0;
 async function applyClimateLayer() {
   const layerId = 'climate-overlay';
   const sourceId = 'climate-source';
   const status = document.getElementById('layer-status');
   if (map.getLayer(layerId)) map.removeLayer(layerId);
   if (map.getSource(sourceId)) map.removeSource(sourceId);
-  if (currentLayer === 'none') {
-    status.textContent = 'климатический слой отключён';
-    status.className = 'layer-status';
+  if (bgLayer !== 'climate' && bgLayer !== 'paleo') {
+    if (status && _climatePending === 0) status.style.display = 'none';
     return;
   }
-  status.textContent = 'проверяю слой…';
-  status.className = 'layer-status checking';
+  // Покажем «загружаю» сразу — fetch HEAD занимает 50–500 мс.
+  _climatePending++;
+  if (status) {
+    status.textContent = '… загружаю';
+    status.className = 'layer-status checking';
+    status.style.display = 'block';
+  }
+  // Палео-подложка: ищем <var>_paleo_<year_ce>.pmtiles. Иначе fallback на современный.
+  let pmtilesName = `${currentLayer}.pmtiles`;
+  if (bgLayer === 'paleo' && paleoYearCe !== 1990 && PALEO_VARS.has(currentLayer)) {
+    const paleoCandidate = `${currentLayer}_paleo_${paleoYearCe}.pmtiles`;
+    try {
+      const rp = await fetch(`/pmtiles/${paleoCandidate}`, { method: 'HEAD' });
+      if (rp.ok) pmtilesName = paleoCandidate;
+    } catch {}
+  }
   try {
-    const r = await fetch(`/pmtiles/${currentLayer}.pmtiles`, { method: 'HEAD' });
+    const r = await fetch(`/pmtiles/${pmtilesName}`, { method: 'HEAD' });
     if (!r.ok) {
-      status.textContent = `⚠ ${currentLayer}.pmtiles ещё не построен — запустите pipelines/download_worldclim + build_pmtiles_raster`;
-      status.className = 'layer-status missing';
+      if (status) {
+        status.textContent = `⚠ ${pmtilesName} ещё не построен`;
+        status.className = 'layer-status missing';
+        status.style.display = 'block';
+      }
       return;
     }
     map.addSource(sourceId, {
       type: 'raster',
-      url: `pmtiles:///pmtiles/${currentLayer}.pmtiles`,
+      url: `pmtiles:///pmtiles/${pmtilesName}`,
       tileSize: 256,
     });
     const beforeLayer = map.getLayer('ai-polygon-fill') ? 'ai-polygon-fill' : 'settlements';
@@ -608,19 +850,206 @@ async function applyClimateLayer() {
       source: sourceId,
       paint: { 'raster-opacity': 0.50 },
     }, beforeLayer);
-    status.textContent = '✓ слой подложен';
-    status.className = 'layer-status ok';
+    if (status) status.style.display = 'none';
   } catch (err) {
-    status.textContent = '⚠ сервер не отвечает';
-    status.className = 'layer-status missing';
+    if (status) {
+      status.textContent = '⚠ сервер не отвечает';
+      status.className = 'layer-status missing';
+      status.style.display = 'block';
+    }
+  } finally {
+    _climatePending--;
   }
+}
+
+// Применить bgLayer. Климат / биомы / этногруппы / нет — чипы в bg-sub-climate
+// (всегда видим). Палео / HYDE — radio в block 2; sub-блоки появляются при выборе.
+function applyBgLayer() {
+  // 1. Block 2 sub-блоки переключаются по bgLayer; bg-sub-climate всегда видим.
+  const subPaleo = document.getElementById('bg-sub-paleo');
+  const subBeyer = document.getElementById('bg-sub-paleo_biomes');
+  const subHyde = document.getElementById('bg-sub-hyde');
+  if (subPaleo) subPaleo.style.display = (bgLayer === 'paleo') ? 'block' : 'none';
+  if (subBeyer) subBeyer.style.display = (bgLayer === 'paleo_biomes') ? 'block' : 'none';
+  if (subHyde) subHyde.style.display = (bgLayer === 'hyde') ? 'block' : 'none';
+
+  // 2. Внутри bg-sub-climate показать ровно одну легенду / описание.
+  const koppenLegend = document.getElementById('koppen-legend');
+  const biomesLegend = document.getElementById('biomes-legend');
+  const ethnicLegend = document.getElementById('ethnic-legend');
+  const layerDesc = document.getElementById('layer-desc');
+  const layerColorbar = document.getElementById('layer-colorbar');
+  if (koppenLegend) koppenLegend.style.display =
+    ((bgLayer === 'climate' || bgLayer === 'paleo') && currentLayer === 'koppen') ? 'block' : 'none';
+  if (biomesLegend) biomesLegend.style.display = (bgLayer === 'biomes') ? 'block' : 'none';
+  if (ethnicLegend) ethnicLegend.style.display = (bgLayer === 'ethnic') ? 'block' : 'none';
+  if (layerDesc) layerDesc.style.display =
+    ['climate', 'biomes', 'ethnic'].includes(bgLayer) ? 'block' : 'none';
+  if (layerColorbar) layerColorbar.style.display =
+    (bgLayer === 'climate' && currentLayer !== 'koppen' && currentLayer !== 'soiltype') ? 'block' : 'none';
+
+  // 3. Векторные fill (биомы / GeoEPR) — visibility
+  if (map.getLayer('biomes-fill')) {
+    map.setLayoutProperty('biomes-fill', 'visibility',
+      bgLayer === 'biomes' ? 'visible' : 'none');
+  }
+  if (map.getLayer('ethnic-groups-fill')) {
+    map.setLayoutProperty('ethnic-groups-fill', 'visibility',
+      bgLayer === 'ethnic' ? 'visible' : 'none');
+  }
+
+  // 4. Растровые подложки — apply* сами знают bgLayer.
+  applyClimateLayer();
+  applyHydeLayer();
+  applyBeyerLayer();
+
+  // 5. Активные чипы
+  updateChipActive();
+}
+
+function updateChipActive() {
+  document.querySelectorAll('.climate-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'climate' && b.dataset.var === currentLayer);
+  });
+  document.querySelectorAll('.category-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === b.dataset.bg);
+  });
+  document.querySelectorAll('.paleo-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'paleo' && b.dataset.var === currentLayer);
+  });
+  document.querySelectorAll('.hyde-chip').forEach(b => {
+    b.classList.toggle('active', bgLayer === 'hyde' && b.dataset.var === hydeVar);
+  });
 }
 
 eraSelect.addEventListener('change', () => {
   currentEra = eraSelect.value;
   updateEraDesc();
   applyFilters();
-  if (hydeVisible) applyHydeLayer();
+  if (bgLayer === 'hyde' && hydeSyncEra) {
+    hydeYearIdx = nearestHydeIdx();
+    const slider = document.getElementById('hyde-slider');
+    if (slider) slider.value = String(hydeYearIdx);
+  }
+  if (bgLayer === 'hyde') applyHydeLayer();
+  if (bgLayer === 'paleo' && paleoSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null) {
+      const slider = document.getElementById('paleo-slider');
+      if (slider) slider.value = String(idx);
+      updatePaleoYearLabel();
+    }
+  }
+  if (bgLayer === 'paleo_biomes' && beyerSyncEra) {
+    const idx = paleoNearestForEra();
+    const bSlider = document.getElementById('beyer-slider');
+    if (idx != null && bSlider) {
+      bSlider.value = String(idx);
+      if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
+      applyBeyerLayer();
+    }
+  }
+});
+
+// Палео-слайдер (живёт внутри bg-sub-paleo).
+const paleoSlider = document.getElementById('paleo-slider');
+const paleoSyncCb = document.getElementById('paleo-sync-era');
+paleoSlider?.addEventListener('input', () => {
+  // Когда пользователь вручную двигает слайдер — отключаем sync.
+  if (paleoSyncCb && paleoSyncCb.checked) {
+    paleoSyncCb.checked = false;
+    paleoSyncEra = false;
+  }
+  updatePaleoYearLabel();
+  applyClimateLayer();
+  refreshClimPanel();
+});
+
+// HYDE-слайдер (живёт внутри bg-sub-hyde).
+const hydeSlider = document.getElementById('hyde-slider');
+const hydeSyncCb = document.getElementById('hyde-sync-era');
+hydeSlider?.addEventListener('input', () => {
+  if (hydeSyncCb && hydeSyncCb.checked) {
+    hydeSyncCb.checked = false;
+    hydeSyncEra = false;
+  }
+  hydeYearIdx = +hydeSlider.value;
+  applyHydeLayer();
+});
+hydeSyncCb?.addEventListener('change', () => {
+  hydeSyncEra = hydeSyncCb.checked;
+  if (hydeSyncEra) {
+    hydeYearIdx = nearestHydeIdx();
+    if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    applyHydeLayer();
+  }
+});
+
+// Заполнить datalist для HYDE-стопов (отметки на слайдере).
+(function initHydeDatalist() {
+  const dl = document.getElementById('hyde-stops');
+  if (!dl) return;
+  HYDE_YEARS.forEach((y, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.label = y.label;
+    dl.appendChild(opt);
+  });
+})();
+const strictDatingCb = document.getElementById('strict-dating');
+strictDatingCb?.addEventListener('change', () => {
+  strictDating = strictDatingCb.checked;
+  applyFilters();
+});
+
+const overlapOpacityCb = document.getElementById('overlap-opacity');
+overlapOpacityCb?.addEventListener('change', () => {
+  overlapOpacity = overlapOpacityCb.checked;
+  applyFilters();
+});
+
+paleoSyncCb?.addEventListener('change', () => {
+  paleoSyncEra = paleoSyncCb.checked;
+  if (paleoSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null && paleoSlider) {
+      paleoSlider.value = String(idx);
+      updatePaleoYearLabel();
+    }
+  }
+});
+
+// Beyer 2020 палеобиомы — слайдер по тем же 15 стопам что у палеоклимата.
+const beyerSlider = document.getElementById('beyer-slider');
+const beyerSyncCb = document.getElementById('beyer-sync-era');
+function updateBeyerYearLabel() {
+  if (!beyerSlider || !timeAxis.length) return;
+  const idx = +beyerSlider.value;
+  const stop = timeAxis[idx];
+  if (!stop) return;
+  beyerYearCe = stop.year_ce;
+  const label = document.getElementById('beyer-year-label');
+  if (label) label.textContent = stop.label + (stop.year_ce === 1990 ? ' (= modern)' : '');
+}
+beyerSlider?.addEventListener('input', () => {
+  if (beyerSyncCb && beyerSyncCb.checked) {
+    beyerSyncCb.checked = false;
+    beyerSyncEra = false;
+  }
+  updateBeyerYearLabel();
+  applyBeyerLayer();
+  refreshClimPanel();
+});
+beyerSyncCb?.addEventListener('change', () => {
+  beyerSyncEra = beyerSyncCb.checked;
+  if (beyerSyncEra) {
+    const idx = paleoNearestForEra();
+    if (idx != null && beyerSlider) {
+      beyerSlider.value = String(idx);
+      updateBeyerYearLabel();
+      applyBeyerLayer();
+    }
+  }
 });
 
 chronologySelect.addEventListener('change', () => {
@@ -631,13 +1060,8 @@ chronologySelect.addEventListener('change', () => {
 
 // Клавиатурные шорткаты:
 //   ←/→ — эпохи
-//   ↑/↓ — климатический слой (с пропуском optgroup-меток)
+//   ↑/↓ — климатическая переменная в чипах (только когда bgLayer='climate')
 //   Esc — сброс выбора и попапов
-function climateLayerOptions() {
-  // Возвращает плоский список <option> из layer-select (с любого уровня optgroup).
-  return Array.from(layerSelect.querySelectorAll('option'));
-}
-
 document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
@@ -670,38 +1094,47 @@ document.addEventListener('keydown', (e) => {
     eraSelect.value = currentEra;
     updateEraDesc();
     applyFilters();
-    if (hydeVisible) applyHydeLayer();
+    if (bgLayer === 'hyde') applyHydeLayer();
     e.preventDefault();
     return;
   }
 
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    const opts = climateLayerOptions();
-    if (!opts.length) return;
-    const idx = opts.findIndex(o => o.value === currentLayer);
+    // ↑↓ ходит по чипам block 1 (нет / climate-vars / biomes / ethnic).
+    // Активно только когда уже в режиме block 1 (т.е. не paleo / не hyde).
+    if (!['none', 'climate', 'biomes', 'ethnic'].includes(bgLayer)) return;
+    const idx = BG_CHIP_ORDER.findIndex(c =>
+      c.bg === bgLayer && (c.var === undefined || c.var === currentLayer)
+    );
     if (idx < 0) return;
-    const next = e.key === 'ArrowUp' ? Math.max(0, idx - 1) : Math.min(opts.length - 1, idx + 1);
+    const next = e.key === 'ArrowUp'
+      ? Math.max(0, idx - 1)
+      : Math.min(BG_CHIP_ORDER.length - 1, idx + 1);
     if (next === idx) return;
-    currentLayer = opts[next].value;
-    layerSelect.value = currentLayer;
-    document.getElementById('koppen-legend').style.display =
-      currentLayer === 'koppen' ? 'block' : 'none';
+    const target = BG_CHIP_ORDER[next];
+    bgLayer = target.bg;
+    if (target.var) currentLayer = target.var;
     updateLayerDesc();
-    applyClimateLayer();
+    applyBgLayer();
     e.preventDefault();
     return;
   }
 });
 function updateLayerDesc() {
   const el = document.getElementById('layer-desc');
-  if (el) el.textContent = LAYER_DESCRIPTIONS[currentLayer] || '';
+  if (el) {
+    let key = '';
+    if (bgLayer === 'climate' || bgLayer === 'paleo') key = currentLayer;
+    else if (bgLayer === 'biomes' || bgLayer === 'ethnic') key = bgLayer;
+    el.textContent = LAYER_DESCRIPTIONS[key] || '';
+  }
   updateColorbar();
 }
 
 function updateColorbar() {
   const el = document.getElementById('layer-colorbar');
   if (!el) return;
-  if (currentLayer === 'none') {
+  if (bgLayer !== 'climate' && bgLayer !== 'paleo') {
     el.style.display = 'none';
     return;
   }
@@ -728,13 +1161,101 @@ function updateColorbar() {
   `;
 }
 
-layerSelect.addEventListener('change', () => {
-  currentLayer = layerSelect.value;
-  document.getElementById('koppen-legend').style.display =
-    currentLayer === 'koppen' ? 'block' : 'none';
-  updateLayerDesc();
-  applyClimateLayer();
+// Radio-переключатель «Подложка». Радио-варианты: none, climate, paleo, hyde.
+// Климат-radio собирательный — biomes / ethnic выбираются чипами внутри.
+document.querySelectorAll('input[name="bg-layer"]').forEach(r => {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    bgLayer = r.value;
+    // Если переключаемся на climate из вне (из none/paleo/hyde),
+    // и переменная невалидна — сброс на bio_1.
+    if (bgLayer === 'climate' && !CLIMATE_VARS.includes(currentLayer)) {
+      currentLayer = 'bio_1';
+    }
+    if (bgLayer === 'paleo' && !PALEO_VARS.has(currentLayer)) {
+      currentLayer = 'bio_1';
+    }
+    // Sync слайдеров при первом включении соответствующего режима.
+    if (bgLayer === 'paleo' && paleoSyncEra) {
+      const idx = paleoNearestForEra();
+      if (idx != null && paleoSlider) {
+        paleoSlider.value = String(idx);
+        updatePaleoYearLabel();
+      }
+    }
+    if (bgLayer === 'hyde' && hydeSyncEra) {
+      hydeYearIdx = nearestHydeIdx();
+      if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    }
+    if (bgLayer === 'paleo_biomes' && beyerSyncEra) {
+      const idx = paleoNearestForEra();
+      const bSlider = document.getElementById('beyer-slider');
+      if (idx != null && bSlider) {
+        bSlider.value = String(idx);
+        if (typeof updateBeyerYearLabel === 'function') updateBeyerYearLabel();
+      }
+    }
+    updateLayerDesc();
+    applyBgLayer();
+  });
 });
+
+// Снять выбор с любых radio (палео/hyde в block 2) — используется при клике
+// чипов в block 1, чтобы radio не оставались визуально checked.
+function uncheckTimeRadios() {
+  document.querySelectorAll('input[name="bg-layer"]').forEach(r => { r.checked = false; });
+}
+
+// Чип-кнопки для климатических переменных.
+document.querySelectorAll('.climate-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uncheckTimeRadios();
+    bgLayer = 'climate';
+    currentLayer = btn.dataset.var;
+    updateLayerDesc();
+    applyBgLayer();
+  });
+});
+
+// Категориальные чипы: «нет» / «биомы» / «этногруппы».
+document.querySelectorAll('.category-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uncheckTimeRadios();
+    bgLayer = btn.dataset.bg;
+    updateLayerDesc();
+    applyBgLayer();
+  });
+});
+document.querySelectorAll('.paleo-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    bgLayer = 'paleo';
+    document.querySelector('input[name="bg-layer"][value="paleo"]').checked = true;
+    currentLayer = btn.dataset.var;
+    if (paleoSyncEra) {
+      const idx = paleoNearestForEra();
+      if (idx != null && paleoSlider) {
+        paleoSlider.value = String(idx);
+        updatePaleoYearLabel();
+      }
+    }
+    updateLayerDesc();
+    applyBgLayer();
+  });
+});
+document.querySelectorAll('.hyde-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const wasHyde = bgLayer === 'hyde';
+    bgLayer = 'hyde';
+    document.querySelector('input[name="bg-layer"][value="hyde"]').checked = true;
+    hydeVar = btn.dataset.var;
+    if (!wasHyde && hydeSyncEra) {
+      hydeYearIdx = nearestHydeIdx();
+      if (hydeSlider) hydeSlider.value = String(hydeYearIdx);
+    }
+    applyBgLayer();
+  });
+});
+
 showAiPolygons.addEventListener('change', () => {
   aiPolygonsVisible = showAiPolygons.checked;
   applyFilters();
@@ -745,10 +1266,6 @@ showNomadic.addEventListener('change', () => {
 });
 showMaritime.addEventListener('change', () => {
   maritimeVisible = showMaritime.checked;
-  applyFilters();
-});
-showRegions.addEventListener('change', () => {
-  regionsVisible = showRegions.checked;
   applyFilters();
 });
 showGeography.addEventListener('change', () => {
@@ -772,13 +1289,18 @@ showOsmHistoric.addEventListener('change', () => {
   }
 });
 
-showBiomes.addEventListener('change', () => {
-  biomesVisible = showBiomes.checked;
-  if (map.getLayer('biomes-fill')) {
-    map.setLayoutProperty('biomes-fill', 'visibility', biomesVisible ? 'visible' : 'none');
+showRoads?.addEventListener('change', () => {
+  if (map.getLayer('geography-roads')) {
+    map.setLayoutProperty('geography-roads', 'visibility',
+      showRoads.checked ? 'visible' : 'none');
   }
-  const legend = document.getElementById('biomes-legend');
-  if (legend) legend.style.display = biomesVisible ? 'block' : 'none';
+});
+
+showSatellite?.addEventListener('change', () => {
+  if (map.getLayer('satellite')) {
+    map.setLayoutProperty('satellite', 'visibility',
+      showSatellite.checked ? 'visible' : 'none');
+  }
 });
 
 // Описания 14 классов биомов Olson 2001 (через RESOLVE Ecoregions 2017).
@@ -810,16 +1332,86 @@ showMinerals.addEventListener('change', () => {
   if (legend) legend.style.display = mineralsVisible ? 'block' : 'none';
 });
 
-showHyde.addEventListener('change', () => {
-  hydeVisible = showHyde.checked;
-  document.getElementById('hyde-controls').style.display = hydeVisible ? 'block' : 'none';
-  applyHydeLayer();
+showMurdock.addEventListener('change', () => {
+  murdockVisible = showMurdock.checked;
+  if (map.getLayer('murdock')) {
+    map.setLayoutProperty('murdock', 'visibility', murdockVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('murdock-legend');
+  if (legend) legend.style.display = murdockVisible ? 'block' : 'none';
 });
 
-hydeVarSelect.addEventListener('change', () => {
-  hydeVar = hydeVarSelect.value;
-  applyHydeLayer();
+showGlottolog.addEventListener('change', () => {
+  glottologVisible = showGlottolog.checked;
+  if (map.getLayer('glottolog-languages')) {
+    map.setLayoutProperty('glottolog-languages', 'visibility', glottologVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('glottolog-legend');
+  if (legend) legend.style.display = glottologVisible ? 'block' : 'none';
 });
+
+map.on('click', 'glottolog-languages', (e) => {
+  if (!glottologVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.language_name || p.languoid_id} <span class="ds-badge ds-real" title="Glottolog">📖</span></h3>
+      <div class="meta">Семья: ${p.family_name || p.family_id || '(изолят)'}</div>
+      <div class="meta">Macroarea: ${p.macroarea || '—'}</div>
+      ${p.iso ? `<div class="meta">ISO 639-3: ${p.iso}</div>` : ''}
+      ${p.is_isolate === 'true' || p.is_isolate === true ? '<div class="meta"><em>языковой изолят</em></div>' : ''}
+      <div class="source"><a href="https://glottolog.org/resource/languoid/id/${p.languoid_id}" target="_blank">Открыть в Glottolog →</a></div>
+      <div class="source">Hammarström, Forkel, Haspelmath et al. CC-BY 4.0.</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'glottolog-languages', () => {
+  if (glottologVisible) map.getCanvas().style.cursor = 'pointer';
+});
+map.on('mouseleave', 'glottolog-languages', () => map.getCanvas().style.cursor = '');
+
+map.on('click', 'murdock', (e) => {
+  if (!murdockVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="Murdock 1967 / D-PLACE CC0">📖</span></h3>
+      <div class="meta"><strong>${p.region_label || ''}</strong></div>
+      ${p.subregion_code ? `<div class="meta">Код: ${p.society_id} (подгруппа ${p.subregion_code})</div>` : ''}
+      ${p.alt_names ? `<div class="meta">Другие имена: ${p.alt_names}</div>` : ''}
+      ${p.focal_year ? `<div class="meta">Дата описания: ~${p.focal_year} CE</div>` : ''}
+      ${p.glottocode ? `<div class="meta">Glottocode: <a href="https://glottolog.org/resource/languoid/id/${p.glottocode}" target="_blank">${p.glottocode}</a></div>` : ''}
+      ${p.hraf_link ? `<div class="source"><a href="${p.hraf_link}" target="_blank">HRAF eHRAF →</a></div>` : ''}
+      <div class="source">Murdock 1967, Ethnographic Atlas (via D-PLACE, CC0).</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'murdock', () => {
+  if (murdockVisible) map.getCanvas().style.cursor = 'pointer';
+});
+map.on('mouseleave', 'murdock', () => map.getCanvas().style.cursor = '');
+
+map.on('click', 'ethnic-groups-fill', (e) => {
+  if (bgLayer !== 'ethnic') return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  const html = `
+    <div class="popup-content">
+      <h3>${p.group || '(без названия)'} <span class="ds-badge ds-real" title="Cederman et al., GeoEPR-2021">📖</span></h3>
+      <div class="meta"><strong>${p.country || ''}</strong></div>
+      ${p.status ? `<div class="meta">Статус EPR: <strong>${p.status}</strong></div>` : ''}
+      ${(p.from && p.to) ? `<div class="meta">Период: ${p.from} – ${p.to}</div>` : ''}
+      ${p.type ? `<div class="meta">Тип ареала: ${p.type}</div>` : ''}
+      <div class="source">Cederman et al., GeoEPR-2021 (ETH Zürich), CC-BY-NC.</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'ethnic-groups-fill', () => {
+  if (bgLayer === 'ethnic') map.getCanvas().style.cursor = 'help';
+});
+map.on('mouseleave', 'ethnic-groups-fill', () => map.getCanvas().style.cursor = '');
 
 const MINERAL_LABELS = {
   ferrous:    'чёрные металлы',
@@ -878,6 +1470,65 @@ map.on('mouseleave', 'osm-historic', () => map.getCanvas().style.cursor = '');
 function clearGeoHighlight() {
   for (const lid of ['geography-highlight-fill', 'geography-highlight-line', 'geography-highlight-circle']) {
     if (map.getLayer(lid)) map.setFilter(lid, ['==', ['get', 'name'], '__none__']);
+  }
+  setRiverEndpoints(null, null);
+}
+
+// Подсветка истока/устья реки — два кружка с подписями.
+function setRiverEndpoints(source, mouth) {
+  const srcId = 'river-endpoints-source';
+  const features = [];
+  if (source) features.push({
+    type: 'Feature', properties: { kind: 'source', label: '🌱 исток' },
+    geometry: { type: 'Point', coordinates: source },
+  });
+  if (mouth) features.push({
+    type: 'Feature', properties: { kind: 'mouth', label: '🌊 устье' },
+    geometry: { type: 'Point', coordinates: mouth },
+  });
+  const data = { type: 'FeatureCollection', features };
+  const existing = map.getSource(srcId);
+  if (existing) {
+    existing.setData(data);
+  } else {
+    map.addSource(srcId, { type: 'geojson', data });
+    map.addLayer({
+      id: 'river-endpoints-halo', type: 'circle', source: srcId,
+      paint: {
+        'circle-radius': 11,
+        'circle-color': '#fff',
+        'circle-opacity': 0.85,
+        'circle-stroke-color': '#1a1a1a',
+        'circle-stroke-width': 1,
+      },
+    });
+    map.addLayer({
+      id: 'river-endpoints-circle', type: 'circle', source: srcId,
+      paint: {
+        'circle-radius': 7,
+        'circle-color': ['match', ['get', 'kind'],
+          'source', '#3aa260',  // зелёный исток
+          'mouth',  '#3a7e9c',  // синий устье
+          '#888'],
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 2,
+      },
+    });
+    map.addLayer({
+      id: 'river-endpoints-label', type: 'symbol', source: srcId,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-size': 12,
+        'text-anchor': 'top',
+        'text-offset': [0, 0.9],
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': '#1a1a1a',
+        'text-halo-color': '#fff',
+        'text-halo-width': 2,
+      },
+    });
   }
 }
 
@@ -951,6 +1602,21 @@ function geographyPopup(e, picked) {
   }
   if (p.adm0name) {
     extra += `<div class="meta">${p.adm0name}</div>`;
+  }
+  // Для рек — отрисуем маркеры истока и устья прямо на карте.
+  if (p.geo_type === 'river' && f.geometry) {
+    let firstPt = null, lastPt = null;
+    if (f.geometry.type === 'LineString' && f.geometry.coordinates.length) {
+      firstPt = f.geometry.coordinates[0];
+      lastPt  = f.geometry.coordinates[f.geometry.coordinates.length - 1];
+    } else if (f.geometry.type === 'MultiLineString' && f.geometry.coordinates.length) {
+      const segs = f.geometry.coordinates;
+      firstPt = segs[0][0];
+      lastPt  = segs[segs.length - 1][segs[segs.length - 1].length - 1];
+    }
+    setRiverEndpoints(firstPt, lastPt);
+  } else {
+    setRiverEndpoints(null, null);
   }
   const wikiUrl = name
     ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
@@ -1045,7 +1711,6 @@ map.on('click', 'settlements', (e) => {
   const f = e.features[0];
   const p = f.properties;
   const c = colorOf(p.culture_id);
-  const region = regions.find(r => r.region_id === p.region_id);
   const qid = (p.wikidata_qid || '').replace(/[\[\]']/g, '').trim(); // чистим лишние [' '] из старого формата
   const wikiUrl = qid ? `https://www.wikidata.org/wiki/${qid}` : null;
   const html = `
@@ -1129,21 +1794,107 @@ map.on('mouseleave', 'maritime-route', () => map.getCanvas().style.cursor = '');
 
 map.on('mouseenter', 'settlements', () => map.getCanvas().style.cursor = 'pointer');
 map.on('mouseleave', 'settlements', () => map.getCanvas().style.cursor = '');
+
+// Hover-tooltip для поселений: компактная подсказка без клика.
+const hoverTooltip = document.getElementById('hover-tooltip');
+map.on('mousemove', 'settlements', (e) => {
+  const f = e.features && e.features[0];
+  if (!f || !hoverTooltip) return;
+  const p = f.properties || {};
+  const c = colorOf(p.culture_id);
+  const dates = (p.date_start && p.date_end)
+    ? `${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}` : '';
+  hoverTooltip.innerHTML = `
+    <div style="font-weight:600;color:#f6f6f6;">${p.name_ru || p.name || '(без названия)'}</div>
+    <div style="color:#aaa;font-size:11px;">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:1px;background:rgb(${c.rgb});margin-right:4px;"></span>${c.label}
+    </div>
+    ${dates ? `<div style="color:#aaa;font-size:11px;">${dates}</div>` : ''}
+  `;
+  hoverTooltip.style.display = 'block';
+  const rect = map.getCanvas().getBoundingClientRect();
+  hoverTooltip.style.left = (e.point.x + 14) + 'px';
+  hoverTooltip.style.top  = (e.point.y + 14) + 'px';
+});
+map.on('mouseleave', 'settlements', () => {
+  if (hoverTooltip) hoverTooltip.style.display = 'none';
+});
 map.on('mouseenter', 'ai-polygon-fill', () => map.getCanvas().style.cursor = 'help');
 map.on('mouseleave', 'ai-polygon-fill', () => map.getCanvas().style.cursor = '');
 
 // 10. Climatograph (двойной клик)
 let climatographChart = null;
+// Последняя точка клика — чтобы перерисовать правую панель при смене слайдера.
+let lastClimPoint = null;
+
+async function refreshClimPanel() {
+  if (!lastClimPoint) return;
+  const cg = document.getElementById('climatograph');
+  if (!cg || cg.style.display === 'none') return;
+  const { lat, lng } = lastClimPoint;
+  try {
+    const histActive = ['paleo', 'paleo_biomes', 'hyde'].includes(bgLayer);
+    const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    const paleoReq = (histActive && paleoYearCe !== 1990)
+      ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const paleoClimReq = (histActive && paleoYearCe !== 1990)
+      ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const beyerReq = histActive
+      ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const hydeReq = histActive
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${activeHydeLabel()}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const r = await climReq;
+    if (!r.ok) return;
+    const data = await r.json();
+    data.paleo_bio = await paleoReq;
+    data.paleo_clim = await paleoClimReq;
+    data.beyer = await beyerReq;
+    data.hyde = await hydeReq;
+    // Пере-рисовываем только таблицу — графики не трогаем.
+    const ctxBox = document.getElementById('climatograph-context');
+    if (ctxBox) {
+      ctxBox.innerHTML = allLayersRows(data, lat) +
+        `<div style="padding:2px 6px;color:#999;">📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>`;
+      attachCtxRowTooltips(ctxBox);
+    }
+  } catch {}
+}
 map.on('dblclick', async (e) => {
   e.preventDefault();
   const { lat, lng } = e.lngLat;
   try {
-    const r = await fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    // Климатограф всегда из WorldClim (современный) — для стабильности графиков.
+    // Если активна ЛЮБАЯ историческая подложка (paleo / paleo_biomes / hyde),
+    // тянем все четыре палео-источника: bio, monthly клим, Beyer, HYDE.
+    const histActive = ['paleo', 'paleo_biomes', 'hyde'].includes(bgLayer);
+    const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
+    const paleoReq = (histActive && paleoYearCe !== 1990)
+      ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const paleoClimReq = (histActive && paleoYearCe !== 1990)
+      ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const beyerReq = histActive
+      ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const hydeReq = histActive
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${activeHydeLabel()}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const r = await climReq;
     if (!r.ok) {
       alert('Климатограф недоступен (сервер вернул ' + r.status + ').');
       return;
     }
     const data = await r.json();
+    data.paleo_bio = await paleoReq;
+    data.paleo_clim = await paleoClimReq;
+    data.beyer = await beyerReq;
+    data.hyde = await hydeReq;
+    lastClimPoint = { lat, lng };
     showClimatograph(data, lat, lng);
   } catch {
     alert('Климатограф недоступен. Сервер не запущен?');
@@ -1344,11 +2095,435 @@ function highlightBiome(ecoName) {
   }
 }
 
+// Кеппен-Гейгер классификация в точке (порт _classify_koppen из build_koppen.py).
+// Принимает 12 значений T (°C) и P (мм) и широту; возвращает {code, label}.
+// BIOME4 28 классов (Kaplan 2003) — короткие русские названия для правой панели.
+const BEYER_LABELS = {
+  0:  'нет данных / вода',
+  1:  'троп. вечнозелёный лес',
+  2:  'троп. полу-листопадный лес',
+  3:  'троп. листопадный лес',
+  4:  'умер. широколиственный',
+  5:  'умер. хвойный',
+  6:  'тёплый смешанный',
+  7:  'прохл. смешанный',
+  8:  'прохл. хвойный',
+  9:  'холодный смешанный',
+  10: 'тайга вечнозелёная',
+  11: 'тайга листопадная',
+  12: 'троп. саванна',
+  13: 'троп. ксерофитный кустарник',
+  14: 'умер. ксерофитный кустарник',
+  15: 'жестколистное редколесье',
+  16: 'умер. широколиств. саванна',
+  17: 'хвойное редколесье',
+  18: 'бореальный паркланд',
+  19: 'троп. луга',
+  20: 'умер. луга / степь',
+  21: 'пустыня',
+  22: 'степная тундра',
+  23: 'кустарниковая тундра',
+  24: 'карлик. кустарник тундры',
+  25: 'стелющийся кустарник',
+  26: 'подушечники / лишайники',
+  27: 'обнажения',
+  28: 'ледник',
+};
+
+// Интерпретации Δ (палео − сейчас) для тултипа на ячейке дельты.
+// Цель: помочь оценить, насколько изменение значимо для хозяйства/расселения.
+const DELTA_INTERPRETATION = {
+  'climate:bio_1':    'ΔT за год:\n• ±1 °C — естеств. вариативность\n• ±3 °C — ощутимо для с/х; граница климат-зон сдвигается ~300 км\n• ±5 °C — смена биома, крупные миграции\n• ±7-10 °C — ледниковая шкала (LGM Москва −7 °C)',
+  'climate:tavg_01':  'ΔT января:\n• ±2 °C — смягчение/обострение зимы, снежный покров\n• ±5 °C — переход морской↔континентальный режим\n• ±10 °C — тундра↔степь, граница оленеводства',
+  'climate:tavg_07':  'ΔT июля:\n• ±1 °C — вегетация ±15 дней\n• ±3 °C — появление/исчезновение зерновых\n• ±5 °C — смена биома (тайга↔смешанные леса)',
+  'climate:bio_7':    'Δ годовой размах T:\n• ±5 °C — эффект океана/континента\n• ±15 °C — переход морской ↔ резко-континентальный\n  (необходимость зимник/летник)',
+  'climate:bio_12':   'ΔP за год:\n• ±100 мм — ощутимо\n• ±300 мм — смена зоны (степь↔лесостепь)\n• ±500 мм — трансформация ландшафта (Зелёный Сахара)',
+  'climate:prec_07':  'ΔP июля:\n• ±20 мм — критично для богарных зерновых\n• ±50 мм — смена муссонного режима',
+  'climate:bio_13':   'Δ пик дождей: индикатор муссонной/западной циркуляции.\n• ±50 мм/мес — смена режима',
+  'climate:bio_14':   'Δ сухого месяца:\n• 0 → 30 мм — появление возможности богары\n• 30 → 0 — ужесточение сухого сезона',
+  'climate:bio_15':   'Δ сезонности P (CV %):\n• ±20 % — смена режима (муссонный↔равномерный)',
+  'climate:veg_days': 'Δ вегет. периода:\n• ±15 дн — скороспелость, выбор культур\n• ±30 дн — смена с/х потенциала\n• ±60 дн — фундаментальный сдвиг (рожь↔пшеница)',
+  'climate:aridity':  'Δ аридности (P/PET):\n• ±0.2 — переход кочевое↔оседлое\n• >0.5 — смена ландшафтного типа',
+  'climate:elevation':'Высота: за тысячи лет почти не меняется (Δ ≈ 0); сильные значения — артефакт сэмплинга.',
+  'climate:slope':    'Крутизна склона: стационарный геоморф. параметр; Δ = 0.',
+  'hyde:popd':        'Δ населения:\n• ±5 чел/км² — демографический сдвиг\n• ±20 — индустриализация / урбанизация',
+  'hyde:cropland':    'Δ пашни (км² на ячейку 5\'):\n• ±10 — региональное освоение/забрасывание\n• десятки — масштаб неолитизации/коллективизации',
+  'hyde:grazing':     'Δ пастбищ:\n• ±10 км² — смена баланса земледелие/скотоводство',
+};
+
+const KOPPEN_TABLE = {
+  1:  { code: 'Af',  ru: 'влажный тропический' },
+  2:  { code: 'Am',  ru: 'муссонный' },
+  3:  { code: 'Aw',  ru: 'саванна (сух. зима)' },
+  4:  { code: 'As',  ru: 'саванна (сух. лето)' },
+  5:  { code: 'BWh', ru: 'жаркая пустыня' },
+  6:  { code: 'BWk', ru: 'холодная пустыня' },
+  7:  { code: 'BSh', ru: 'жаркая степь' },
+  8:  { code: 'BSk', ru: 'холодная степь' },
+  9:  { code: 'Csa', ru: 'средиземн., жаркое лето' },
+  10: { code: 'Csb', ru: 'средиземн., прохл. лето' },
+  11: { code: 'Csc', ru: 'средиземн., холод. лето' },
+  12: { code: 'Cwa', ru: 'субтроп. сух. зима, жарк. лето' },
+  13: { code: 'Cwb', ru: 'субтроп. сух. зима, прохл. лето' },
+  14: { code: 'Cwc', ru: 'субтроп. сух. зима, холод. лето' },
+  15: { code: 'Cfa', ru: 'влажный субтропический' },
+  16: { code: 'Cfb', ru: 'океанический' },
+  17: { code: 'Cfc', ru: 'субполярный океанический' },
+  18: { code: 'Dsa', ru: 'конт. сух. лето, жарк.' },
+  19: { code: 'Dsb', ru: 'конт. сух. лето, прохл.' },
+  20: { code: 'Dsc', ru: 'конт. сух. лето, холод.' },
+  21: { code: 'Dsd', ru: 'конт. сух. лето, оч. холод.' },
+  22: { code: 'Dwa', ru: 'конт. сух. зима, жарк. лето' },
+  23: { code: 'Dwb', ru: 'конт. сух. зима, прохл. лето' },
+  24: { code: 'Dwc', ru: 'субарктич., сух. зима' },
+  25: { code: 'Dwd', ru: 'субарктич., оч. холод. зима' },
+  26: { code: 'Dfa', ru: 'конт. влажн., жарк. лето' },
+  27: { code: 'Dfb', ru: 'конт. влажн., прохл. лето' },
+  28: { code: 'Dfc', ru: 'субарктический' },
+  29: { code: 'Dfd', ru: 'субарктич., оч. холод. зима' },
+  30: { code: 'ET',  ru: 'тундра' },
+  31: { code: 'EF',  ru: 'ледяная пустыня' },
+};
+function classifyKoppen(t, p, lat) {
+  if (!t || !p || t.length !== 12 || p.length !== 12) return null;
+  if (t.some(v => v == null) || p.some(v => v == null)) return null;
+  const tMin = Math.min(...t), tMax = Math.max(...t);
+  const tAvg = t.reduce((a, b) => a + b, 0) / 12;
+  const nT10 = t.filter(v => v >= 10).length;
+  const pYear = p.reduce((a, b) => a + b, 0);
+  const pMin = Math.min(...p);
+  // Лето: апр-сен (m=3..8) для С.П., иначе наоборот.
+  const summerMask = [];
+  for (let m = 0; m < 12; m++) {
+    const inAprSep = m >= 3 && m <= 8;
+    summerMask.push(lat >= 0 ? inAprSep : !inAprSep);
+  }
+  let pSummer = 0, pWinter = 0;
+  let pSummerMin = Infinity, pWinterMin = Infinity;
+  let pSummerMax = -Infinity, pWinterMax = -Infinity;
+  for (let m = 0; m < 12; m++) {
+    if (summerMask[m]) {
+      pSummer += p[m];
+      pSummerMin = Math.min(pSummerMin, p[m]);
+      pSummerMax = Math.max(pSummerMax, p[m]);
+    } else {
+      pWinter += p[m];
+      pWinterMin = Math.min(pWinterMin, p[m]);
+      pWinterMax = Math.max(pWinterMax, p[m]);
+    }
+  }
+  const summerShare = pYear > 0 ? pSummer / pYear : 0;
+  const pThresh = summerShare >= 0.7 ? 20 * tAvg + 280
+                : summerShare <= 0.3 ? 20 * tAvg
+                                     : 20 * tAvg + 140;
+  let code = 0;
+  // B (сухой) — первым
+  if (pYear < pThresh) {
+    const isBW = pYear < 0.5 * pThresh;
+    const isH = tAvg >= 18;
+    code = isBW ? (isH ? 5 : 6) : (isH ? 7 : 8);
+  }
+  // A (тропический)
+  else if (tMin >= 18) {
+    if (pMin >= 60) code = 1;                                   // Af
+    else if (pMin >= 100 - pYear / 25) code = 2;                // Am
+    else if (pWinterMin < pSummerMin) code = 3;                 // Aw
+    else code = 4;                                              // As
+  }
+  // C (умеренный)
+  else if (tMin > -3 && tMin < 18 && tMax >= 10) {
+    const isCs = pSummerMin < 30 && pSummerMin < pWinterMax / 3;
+    const isCw = !isCs && pSummerMax >= 10 * pWinterMin;
+    const a = tMax >= 22, b = !a && nT10 >= 4, c = !a && !b;
+    if (isCs) code = a ? 9 : (b ? 10 : 11);
+    else if (isCw) code = a ? 12 : (b ? 13 : 14);
+    else code = a ? 15 : (b ? 16 : 17);
+  }
+  // D (континентальный)
+  else if (tMin <= -3 && tMax >= 10) {
+    const isDs = pSummerMin < 30 && pSummerMin < pWinterMax / 3;
+    const isDw = !isDs && pSummerMax >= 10 * pWinterMin;
+    const a = tMax >= 22, b = !a && nT10 >= 4, c = !a && !b;
+    const d = tMin < -38;
+    if (isDs) code = d ? 21 : (a ? 18 : (b ? 19 : 20));
+    else if (isDw) code = d ? 25 : (a ? 22 : (b ? 23 : 24));
+    else code = d ? 29 : (a ? 26 : (b ? 27 : 28));
+  }
+  // E (полярный)
+  else if (tMax < 10) code = tMax >= 0 ? 30 : 31;
+  return code ? KOPPEN_TABLE[code] : null;
+}
+
+// Сводка значений в точке: компактная двухколоночная таблица с группами.
+// Активная подложка выделяется жёлтым; null значения показываются прочерком,
+// чтобы строки не исчезали при переключении (панель не «прыгает»).
+function allLayersRows(data, lat) {
+  const fmt = (v, d = 1, u = '') => v == null ? '—' : `${(+v).toFixed(d)}${u}`;
+  const fmtInt = (v, u = '') => v == null ? '—' : `${Math.round(+v)}${u}`;
+  const t = data.t_celsius || [], p = data.p_mm || [];
+  const validT = t.filter(x => x != null);
+  const validP = p.filter(x => x != null);
+  const koppen = classifyKoppen(t, p, lat);
+  // Палео-Кеппен и месячные значения из data.paleo_clim (если запрошено).
+  const paleoClim = data.paleo_clim;
+  const paleoKoppen = paleoClim
+    ? classifyKoppen(paleoClim.t_celsius, paleoClim.p_mm, lat)
+    : null;
+  const pT = paleoClim ? paleoClim.t_celsius || [] : [];
+  const pP = paleoClim ? paleoClim.p_mm || [] : [];
+  const pTValid = pT.filter(x => x != null);
+  const pPValid = pP.filter(x => x != null);
+  let pPCV = null;
+  if (pPValid.length) {
+    const m = pPValid.reduce((a, b) => a + b, 0) / pPValid.length;
+    if (m > 0) {
+      const sd = Math.sqrt(pPValid.reduce((a, b) => a + (b - m) ** 2, 0) / pPValid.length);
+      pPCV = 100 * sd / m;
+    }
+  }
+  const pVegDays = pTValid.length === 12
+    ? pTValid.filter(x => x > 5).length * 30
+    : null;
+  const biome = data.biome;
+  const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
+  let pCV = null;
+  if (validP.length) {
+    const mean = validP.reduce((a, b) => a + b, 0) / validP.length;
+    if (mean > 0) {
+      const std = Math.sqrt(validP.reduce((a, b) => a + (b - mean) ** 2, 0) / validP.length);
+      pCV = 100 * std / mean;
+    }
+  }
+  // Палео-bio: 4 переменные в той же точке для другого среза времени.
+  const pb = data.paleo_bio || null;
+  // Палео-колонка показывается, если хоть один источник дал данные:
+  // CHELSA bio (палеоклимат) или Beyer (палеобиомы).
+  const paleoOn = !!pb || !!(data.beyer && data.beyer.biome_code != null);
+  const paleoYr = pb && pb.year_ce != null
+    ? pb.year_ce
+    : (data.beyer && data.beyer.year_ce != null ? data.beyer.year_ce : null);
+  const sections = [
+    { title: 'биом', rows: [
+      { key: 'biomes',             icon: '🌿', label: 'тип',
+        value: biomeRu,
+        paleo: data.beyer && data.beyer.biome_code != null
+          ? (BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`)
+          : null,
+        mergeValueCols: true },
+      { key: 'biomes',             icon: '🌳', label: 'экорегион',
+        value: biome ? biome.eco_name : null, mergeValueCols: true },
+    ]},
+    { title: 'температура', rows: [
+      { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',
+        value: koppen ? `${koppen.code} — ${koppen.ru}` : null,
+        paleo: paleoKoppen ? `${paleoKoppen.code} — ${paleoKoppen.ru}` : null,
+        mergeValueCols: true },
+      { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null,
+        paleo: pb && pb.bio_1 != null ? fmt(pb.bio_1, 1, ' °C') : null },
+      { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',
+        value: t.length ? fmt(t[0], 1, ' °C') : null,
+        paleo: pT.length && pT[0] != null ? fmt(pT[0], 1, ' °C') : null },
+      { key: 'climate:tavg_07',    icon: '☀',  label: 'июль',
+        value: t.length ? fmt(t[6], 1, ' °C') : null,
+        paleo: pT.length && pT[6] != null ? fmt(pT[6], 1, ' °C') : null },
+      { key: 'climate:bio_7',      icon: '↕',  label: 'размах',
+        value: validT.length ? fmt(Math.max(...validT) - Math.min(...validT), 1, ' °C') : null,
+        paleo: pTValid.length ? fmt(Math.max(...pTValid) - Math.min(...pTValid), 1, ' °C') : null },
+      { key: 'climate:bio_4',      icon: '〰', label: 'сезонность T',   value: null,
+        paleo: pb && pb.bio_4 != null ? fmtInt(pb.bio_4) : null,
+        // bio_4 не показываем для современного — в чипах его нет, поэтому
+        // строку оставляем только когда есть палео-значение.
+        skipIfNoPaleo: true },
+      { key: 'climate:veg_days',   icon: '🌱', label: 'вегет. период',
+        value: data.veg_days != null ? fmtInt(data.veg_days, ' дн.') : null,
+        paleo: pVegDays != null ? fmtInt(pVegDays, ' дн.') : null },
+    ]},
+    { title: 'осадки', rows: [
+      { key: 'climate:bio_12',     icon: '💧', label: '∑ за год',      value: data.bio_12 != null ? fmtInt(data.bio_12, ' мм') : null,
+        paleo: pb && pb.bio_12 != null ? fmtInt(pb.bio_12, ' мм') : null },
+      { key: 'climate:prec_07',    icon: '🌧', label: 'июль',
+        value: p.length ? fmtInt(p[6], ' мм') : null,
+        paleo: pP.length && pP[6] != null ? fmtInt(pP[6], ' мм') : null },
+      { key: 'climate:bio_13',     icon: '🌊', label: 'пик дождей',
+        value: validP.length ? fmtInt(Math.max(...validP), ' мм') : null,
+        paleo: pPValid.length ? fmtInt(Math.max(...pPValid), ' мм') : null },
+      { key: 'climate:bio_14',     icon: '🏜', label: 'сухой мес.',
+        value: validP.length ? fmtInt(Math.min(...validP), ' мм') : null,
+        paleo: pPValid.length ? fmtInt(Math.min(...pPValid), ' мм') : null },
+      { key: 'climate:bio_15',     icon: '〰', label: 'сезонность P',
+        value: pCV != null ? fmtInt(pCV, ' %') : null,
+        paleo: pPCV != null ? fmtInt(pPCV, ' %') : (pb && pb.bio_15 != null ? fmtInt(pb.bio_15, ' %') : null) },
+      { key: 'climate:aridity',    icon: '💨', label: 'аридность',     value: data.aridity != null ? fmt(data.aridity, 2) : null },
+    ]},
+    { title: 'рельеф · почва', rows: [
+      { key: 'climate:elevation',  icon: '⛰',  label: 'высота',        value: data.elevation_m != null ? fmtInt(data.elevation_m, ' м') : null },
+      { key: 'climate:slope',      icon: '📐', label: 'крутизна',      value: data.slope_deg != null ? fmt(data.slope_deg, 1, ' °') : null },
+      { key: 'climate:soiltype',   icon: '🧱', label: 'почва',
+        value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null),
+        mergeValueCols: true },
+    ]},
+    ...(data.hyde ? [{ title: `землепользование · HYDE (${data.hyde.year_label || ''})`, rows: [
+      { key: 'hyde:popd',     icon: '👥', label: 'население',
+        value: data.hyde.popd != null ? `${fmt(data.hyde.popd, 1)} чел/км²` : null },
+      // cropland и grazing в HYDE 3.3 — км² на 5' ячейку (≈85·cos(lat) км²).
+      { key: 'hyde:cropland', icon: '🌾', label: 'пашня',
+        value: data.hyde.cropland != null ? `${fmt(data.hyde.cropland, 1)} км²` : null },
+      { key: 'hyde:grazing',  icon: '🐑', label: 'пастбища',
+        value: data.hyde.grazing != null ? `${fmt(data.hyde.grazing, 1)} км²` : null },
+    ]}] : []),
+  ];
+  // Активный ключ
+  const activeKey =
+    bgLayer === 'climate' || bgLayer === 'paleo' ? `climate:${currentLayer}`
+    : bgLayer === 'biomes' ? 'biomes'
+    : null;
+
+  // table-layout:fixed + colgroup → колонки не двигаются при смене значений.
+  // Палео-режим: 5 столбцов (icon, label, палео, сейчас, Δ).
+  const ncol = paleoOn ? 5 : 3;
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;">';
+  if (paleoOn) {
+    html += '<colgroup>' +
+            '<col style="width:22px">' +
+            '<col style="width:80px">' +
+            '<col>' +
+            '<col>' +
+            '<col style="width:54px">' +
+            '</colgroup>';
+  } else {
+    html += '<colgroup>' +
+            '<col style="width:22px">' +
+            '<col style="width:108px">' +
+            '<col>' +
+            '</colgroup>';
+  }
+  if (paleoOn) {
+    const yrLabel = paleoYr != null
+      ? (paleoYr < 0 ? `${-paleoYr} BCE` : `${paleoYr} CE`)
+      : 'палео';
+    html += `<tr><td></td><td></td>` +
+            `<td style="padding:0 0 2px;color:#7eb8ff;font-size:10px;">${yrLabel}</td>` +
+            `<td style="padding:0 0 2px;color:#888;font-size:10px;">сейчас</td>` +
+            `<td style="padding:0 0 2px;color:#888;font-size:10px;text-align:right;">Δ</td></tr>`;
+  }
+  // Парсим первое число из строки 'X.Y unit'.
+  const parseNum = (s) => {
+    if (s == null) return null;
+    const m = String(s).match(/-?\d+(?:[.,]\d+)?/);
+    return m ? parseFloat(m[0].replace(',', '.')) : null;
+  };
+  let firstSection = true;
+  for (const sec of sections) {
+    const headerBorder = firstSection ? '' : 'border-top:1px solid #3a3a3a;';
+    html += `<tr><th colspan="${ncol}" style="text-align:left;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;padding:8px 0 2px;font-weight:600;${headerBorder}">${sec.title}</th></tr>`;
+    firstSection = false;
+    for (const r of sec.rows) {
+      if (r.skipIfNoPaleo && !(paleoOn && r.paleo != null)) continue;
+      const isActive = r.key === activeKey;
+      const rowDivider = 'border-bottom:1px solid rgba(255,255,255,0.04);';
+      const trStyle = isActive
+        ? 'background:rgba(246,193,75,0.18);box-shadow:inset 3px 0 0 #f6c14b;' + rowDivider
+        : rowDivider;
+      const lblColor = isActive ? '#f6c14b' : '#999';
+      const valColor = isActive ? '#fff' : '#e6e6e6';
+      const valWeight = isActive ? 600 : 400;
+      const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
+      let row = `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
+                `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
+                `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>`;
+      // Длинное значение → одна широкая ячейка через всю ширину value-колонок.
+      // Когда есть палео-значение — две строки; иначе одна.
+      if (r.mergeValueCols) {
+        // Длинное значение → одна широкая ячейка через все value-колонки (до Δ).
+        const colspanCount = paleoOn ? 3 : 1;
+        let cellContent;
+        if (paleoOn && (r.paleo != null || r.key === 'climate:koppen')) {
+          const linePaleo = r.paleo != null
+            ? `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span></div>`
+            : `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#555;">—</span></div>`;
+          const lineNow = `<div><span style="color:#888;">сейчас:</span> <span style="color:${valColor};font-weight:${valWeight};">${valText}</span></div>`;
+          cellContent = linePaleo + lineNow;
+        } else {
+          cellContent = `<span style="color:${valColor};font-weight:${valWeight};">${valText}</span>`;
+        }
+        row += `<td colspan="${colspanCount}" style="padding:2px 0;text-align:left;word-break:break-word;line-height:1.35;">${cellContent}</td>`;
+      } else {
+        if (paleoOn) {
+          const pVal = r.paleo != null
+            ? `<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span>`
+            : '<span style="color:#555;">—</span>';
+          row += `<td style="padding:2px 4px 2px 0;text-align:left;word-break:break-word;">${pVal}</td>`;
+        }
+        row += `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
+        if (paleoOn) {
+          // Δ = сейчас − палео. Положительная → сейчас больше/теплее/влажнее.
+          // Цвета: + красный (сейчас выросло), − голубой (сейчас уменьшилось).
+          const numNow = parseNum(r.value);
+          const numPaleo = parseNum(r.paleo);
+          let dCell = '<span style="color:#555;">—</span>';
+          if (numNow != null && numPaleo != null) {
+            const d = numNow - numPaleo;
+            const sign = d > 0 ? '+' : '';
+            const color = Math.abs(d) < 1e-9 ? '#888' : (d > 0 ? '#fe9b6e' : '#7eb8ff');
+            const fmtD = Math.abs(d) >= 100 ? d.toFixed(0)
+                                            : d.toFixed(1);
+            dCell = `<span style="color:${color};">${sign}${fmtD}</span>`;
+          }
+          row += `<td style="padding:2px 0 2px 4px;text-align:right;font-size:11px;">${dCell}</td>`;
+        }
+      }
+      row += `</tr>`;
+      html += row;
+    }
+  }
+  html += '</table>';
+  return html;
+}
+
+// Вешает tooltip-описания на строки таблицы. data-key вида 'climate:bio_1' /
+// 'biomes' маппится в LAYER_DESCRIPTIONS (ключ после двоеточия для climate-vars).
+function attachCtxRowTooltips(ctxBox) {
+  const tooltip = document.getElementById('hover-tooltip');
+  if (!tooltip) return;
+  ctxBox.onmouseover = (e) => {
+    const row = e.target.closest('.ctx-row');
+    if (!row) return;
+    const key = row.dataset.key;
+    const lookupKey = key && key.includes(':') ? key.split(':')[1] : key;
+    const desc = LAYER_DESCRIPTIONS[lookupKey];
+    const deltaInterp = DELTA_INTERPRETATION[key];
+    if (!desc && !deltaInterp) { tooltip.style.display = 'none'; return; }
+    // Объединяем описание + Δ-интерпретацию в одном тултипе.
+    let text = desc || '';
+    if (deltaInterp) {
+      if (text) text += '\n\n────────\n';
+      text += deltaInterp;
+    }
+    tooltip.textContent = text;
+    tooltip.style.display = 'block';
+    // Позиционируем слева от климатограф-панели, не от строки —
+    // даёт стабильный отступ независимо от длины контента.
+    const r = row.getBoundingClientRect();
+    const cgRect = document.getElementById('climatograph').getBoundingClientRect();
+    const tw = tooltip.offsetWidth || 320;
+    const th = tooltip.offsetHeight || 100;
+    const gap = 16;
+    let left = cgRect.left - tw - gap;
+    if (left < 8) left = cgRect.right + gap;
+    // Привязка по вертикали к строке, но обрезать в пределах окна.
+    let top = r.top + window.scrollY;
+    const maxTop = window.innerHeight - th - 8;
+    if (top > maxTop) top = Math.max(8, maxTop);
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+  };
+  ctxBox.onmouseleave = () => { tooltip.style.display = 'none'; };
+}
+
 function showClimatograph(data, lat, lng) {
   const el = document.getElementById('climatograph');
   el.style.display = 'block';
-  document.getElementById('climatograph-title').textContent =
-    `Климат в (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  document.getElementById('climatograph-title').textContent = 'Климат в точке';
   // Подсветка экорегиона на карте.
   highlightBiome(data.biome ? data.biome.eco_name : null);
   // Сводная панель: регион, биом, рельеф, почва, био-индексы (берём из
@@ -1357,25 +2532,10 @@ function showClimatograph(data, lat, lng) {
   const fmtInt = (v, unit = '') => v == null ? '—' : `${Math.round(+v)}${unit}`;
   const ctxBox = document.getElementById('climatograph-context');
   if (ctxBox) {
-    const region = (data.region_id && regions.length)
-      ? (regions.find(r => r.region_id === data.region_id) || {}).name_ru
-      : null;
-    const biome = data.biome;
-    const biomeRu = biome ? (BIOME_LABELS[parseInt(biome.biome_num, 10)] || biome.biome_name || '?') : null;
-    ctxBox.innerHTML = `
-      ${region ? `<div>📍 ${region}</div>` : ''}
-      ${biome ? `<div>🌿 ${biomeRu}${biome.eco_name ? ` <span style="color:#888;">— ${biome.eco_name}</span>` : ''}</div>` : ''}
-      <div>⛰ <strong>${fmtInt(data.elevation_m, ' м')}</strong> над ур. моря${data.slope_deg != null ? `, склон ${fmt(data.slope_deg)}°` : ''}</div>
-      ${data.soil_name
-        ? `<div>🧱 почва: ${data.soil_name}</div>`
-        : (data.soil_code != null ? `<div>🧱 почва: WRB-код ${data.soil_code}</div>` : '')}
-      <div>
-        bio1 ${fmt(data.bio_1)}°C · bio12 ${fmtInt(data.bio_12, ' мм')}
-        ${data.gdd_10 != null ? ` · GDD<sub>10</sub> ${fmtInt(data.gdd_10)}` : ''}
-        ${data.aridity != null ? ` · P/PET ${fmt(data.aridity, 2)}` : ''}
-        ${data.veg_days != null ? ` · вегетация ${fmtInt(data.veg_days, ' дн.')}` : ''}
-      </div>
-    `;
+    // Список значений всех подложек в точке; активная выделена жёлтым.
+    ctxBox.innerHTML = allLayersRows(data, lat) +
+      `<div style="padding:2px 6px;color:#999;">📌 ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}</div>`;
+    attachCtxRowTooltips(ctxBox);
   }
   document.getElementById('climatograph-source').textContent = data.source || '';
   const ctx = document.getElementById('climatograph-canvas').getContext('2d');
@@ -1391,11 +2551,45 @@ function showClimatograph(data, lat, lng) {
   }
   const COLOR_T = CLIM_COLOR_T;
   const COLOR_P = CLIM_COLOR_P;
+  // Усы P±σ поверх осадков (классические error-bars).
+  const precipErrorBars = {
+    id: 'precipErrorBars',
+    afterDatasetsDraw(chart) {
+      if (!data.p_std || !data.p_std.some(v => v != null)) return;
+      const ds = chart.data.datasets.find(d => d.label === 'Осадки');
+      if (!ds) return;
+      const idx = chart.data.datasets.indexOf(ds);
+      const meta = chart.getDatasetMeta(idx);
+      const yScale = chart.scales[ds.yAxisID];
+      const c = chart.ctx;
+      c.save();
+      c.strokeStyle = 'rgba(140,180,255,0.85)';
+      c.lineWidth = 1.4;
+      const cap = 4;  // длина горизонтальной засечки
+      meta.data.forEach((bar, i) => {
+        const v = ds.data[i];
+        const std = data.p_std[i];
+        if (v == null || std == null) return;
+        const x = bar.x;
+        const yTop = yScale.getPixelForValue(v + std);
+        const yBot = yScale.getPixelForValue(Math.max(v - std, 0));
+        c.beginPath();
+        c.moveTo(x, yTop); c.lineTo(x, yBot);
+        c.moveTo(x - cap, yTop); c.lineTo(x + cap, yTop);
+        c.moveTo(x - cap, yBot); c.lineTo(x + cap, yBot);
+        c.stroke();
+      });
+      c.restore();
+    },
+  };
+
   // Подписи значений T над точками
   const tempLabels = {
     id: 'tempLabels',
     afterDatasetsDraw(chart) {
-      const ds = chart.data.datasets.find(d => d.yAxisID === 't');
+      // Найти именно «Температура», а не служебные T+σ / T−σ
+      // (которые тоже yAxisID === 't').
+      const ds = chart.data.datasets.find(d => d.label === 'Температура');
       if (!ds) return;
       const meta = chart.getDatasetMeta(chart.data.datasets.indexOf(ds));
       const c = chart.ctx;
@@ -1417,7 +2611,7 @@ function showClimatograph(data, lat, lng) {
   };
   climatographChart = new Chart(ctx, {
     data: {
-      labels: ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'],
+      labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
       datasets: [
         {
           type: 'bar',
@@ -1428,6 +2622,31 @@ function showClimatograph(data, lat, lng) {
           yAxisID: 'p',
           order: 2,
         },
+        // P±σ рисуется кастомным плагином `precipErrorBars` ниже
+        // (классические усы с засечками поверх каждого bar).
+        // T-band mean ± σ как заштрихованная зона
+        ...(data.t_std && data.t_std.some(v => v != null) ? [{
+          type: 'line',
+          label: 'T + σ',
+          data: data.t_celsius.map((v, i) => v != null && data.t_std[i] != null ? v + data.t_std[i] : null),
+          borderColor: 'rgba(254,97,0,0.0)',
+          backgroundColor: 'rgba(254,97,0,0.18)',
+          fill: '+1',  // fill до следующего dataset (T - σ)
+          pointRadius: 0,
+          yAxisID: 't',
+          tension: 0.3,
+          order: 0,
+        }, {
+          type: 'line',
+          label: 'T − σ',
+          data: data.t_celsius.map((v, i) => v != null && data.t_std[i] != null ? v - data.t_std[i] : null),
+          borderColor: 'rgba(254,97,0,0.0)',
+          backgroundColor: 'rgba(254,97,0,0.0)',
+          pointRadius: 0,
+          yAxisID: 't',
+          tension: 0.3,
+          order: 0,
+        }] : []),
         {
           type: 'line',
           label: 'Температура',
@@ -1476,46 +2695,43 @@ function showClimatograph(data, lat, lng) {
             color: CLIM_FG,
             font: { weight: '600' },
             generateLabels: (chart) =>
-              chart.data.datasets.map((ds, i) => ({
-                text: ds.label + (ds.yAxisID === 't' ? ', °C' : ', мм'),
-                fillStyle: ds.backgroundColor,
-                strokeStyle: ds.borderColor,
-                lineWidth: 0,
-                fontColor: ds.yAxisID === 't' ? COLOR_T : COLOR_P,
-                datasetIndex: i,
-              })),
+              chart.data.datasets
+                .filter(ds => ds.label === 'Температура' || ds.label === 'Осадки')
+                .map((ds, i) => ({
+                  text: ds.label + (ds.yAxisID === 't' ? ', °C' : ', мм'),
+                  fillStyle: ds.backgroundColor,
+                  strokeStyle: ds.borderColor,
+                  lineWidth: 0,
+                  fontColor: ds.yAxisID === 't' ? COLOR_T : COLOR_P,
+                  datasetIndex: chart.data.datasets.indexOf(ds),
+                })),
           },
         },
         tooltip: {
           mode: 'index',
           intersect: false,
+          // Служебные датасеты T±σ — band; в tooltip только Темп и
+          // Осадки. ±σ добавляется в текст label-callback'ом.
+          filter: (item) => {
+            const lbl = item.dataset.label;
+            return lbl === 'Температура' || lbl === 'Осадки';
+          },
           callbacks: {
             label: (ctx) => {
+              const i = ctx.dataIndex;
               const v = ctx.parsed.y;
               const unit = ctx.dataset.yAxisID === 't' ? ' °C' : ' мм';
-              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1)) + unit;
+              const stdArr = ctx.dataset.yAxisID === 't' ? data.t_std : data.p_std;
+              const std = (stdArr && stdArr[i] != null) ? ` ±${stdArr[i].toFixed(1)}` : '';
+              return ctx.dataset.label + ': ' + (v == null ? '—' : v.toFixed(1)) + std + unit;
             },
           },
         },
       },
     },
-    plugins: [tempLabels],
+    plugins: [tempLabels, precipErrorBars],
   });
 }
-
-// Попап региона
-map.on('click', 'regions-fill', (e) => {
-  const f = e.features[0];
-  const p = f.properties;
-  const html = `
-    <div class="popup-content">
-      <h3>${p.name_ru || p.region_id}</h3>
-      <div class="meta">${p.region_id}</div>
-      ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
-      <div class="ai-warning">⚠ Границы макрозон приближённые, нарисованы Claude.</div>
-    </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-});
 
 // Иконки-стрелки для symbol-on-line layers. Demotiles glyphs не содержат
 // глифов U+2192 (→) / U+25B6 (▶), поэтому стрелки рендерятся через
@@ -1566,14 +2782,12 @@ async function loadArrowIcons() {
 // 11. Старт
 map.on('load', async () => {
   await loadArrowIcons();
-  await Promise.all([loadChronologies(), loadRegions()]);
+  await Promise.all([loadChronologies(), loadTimeAxis()]);
   buildCultureList();
   addHeatmapLayers();
   applyFilters();
-  // По умолчанию климат-слой выключен — чистая подложка для разведки.
-  layerSelect.value = 'none';
-  currentLayer = 'none';
+  // По умолчанию подложка выключена — чистая карта для разведки.
+  bgLayer = 'none';
   document.getElementById('koppen-legend').style.display = 'none';
-  updateLayerDesc();
-  applyClimateLayer();
+  applyBgLayer();
 });

@@ -217,10 +217,15 @@ def _save_rgb_geotiff(rgba: np.ndarray, ref_da: xr.DataArray, dst: Path) -> None
 
 
 def _to_web_mercator(src: Path, dst: Path) -> None:
+    """Explicit dst_transform по полным границам Web Mercator (избегает gap у антимеридиана)."""
+    from rasterio.transform import from_bounds
+    WM_X = 20037508.342789244
+    WM_Y = 20037508.342789244
     with rasterio.open(src) as s:
-        transform, width, height = calculate_default_transform(
-            s.crs, "EPSG:3857", s.width, s.height, *s.bounds
-        )
+        in_w = s.width
+        width = max(in_w, 1024) * 2
+        height = int(round(width * (WM_Y / WM_X)))
+        transform = from_bounds(-WM_X, -WM_Y, WM_X, WM_Y, width, height)
         kwargs = s.meta.copy()
         kwargs.update(crs="EPSG:3857", transform=transform, width=width, height=height)
         with rasterio.open(dst, "w", **kwargs) as d:
@@ -230,7 +235,7 @@ def _to_web_mercator(src: Path, dst: Path) -> None:
                     destination=rasterio.band(d, i),
                     src_transform=s.transform, src_crs=s.crs,
                     dst_transform=transform, dst_crs="EPSG:3857",
-                    resampling=Resampling.nearest,  # категориальный — nearest!
+                    resampling=Resampling.nearest,
                 )
 
 
@@ -252,6 +257,11 @@ def _build_pmtiles(rgb_3857: Path, mbtiles: Path, pmtiles: Path, layer_name: str
 def main(
     source: str = typer.Option("worldclim", help="Поддиректория в data/processed/"),
     out_name: str = typer.Option("koppen", help="Имя итогового PMTiles"),
+    t_prefix: str = typer.Option("tavg", help="Префикс файлов T: tavg (WorldClim) | tas (CHELSA)"),
+    p_prefix: str = typer.Option("prec", help="Префикс файлов P: prec (WorldClim) | pr (CHELSA)"),
+    t_scale: float = typer.Option(1.0, help="T scale (CHELSA: 0.1)"),
+    t_offset: float = typer.Option(0.0, help="T offset °C (CHELSA: -273.15 для K→°C)"),
+    p_scale: float = typer.Option(1.0, help="P scale (CHELSA: 0.1)"),
 ) -> None:
     src_folder = PROCESSED_DIR / source
     if not src_folder.exists():
@@ -259,8 +269,13 @@ def main(
             f"Нет {src_folder.relative_to(ROOT)} — сначала запусти download/обработку климата"
         )
     typer.echo(f"==> Кеппен-Гейгер из {source}")
-    t, ref_da = _stack_months(src_folder, "tavg")
-    p, _     = _stack_months(src_folder, "prec")
+    t, ref_da = _stack_months(src_folder, t_prefix)
+    p, _     = _stack_months(src_folder, p_prefix)
+    # CHELSA-TraCE21k: tas в K×10, pr в mm×10. Конвертация в °C / mm.
+    if t_scale != 1.0 or t_offset != 0.0:
+        t = t * t_scale + t_offset
+    if p_scale != 1.0:
+        p = p * p_scale
     h, w = t.shape[1:]
     typer.echo(f"  • сетка {h}×{w}")
 
