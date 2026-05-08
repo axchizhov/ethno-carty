@@ -1527,12 +1527,16 @@ function setRiverEndpoints(source, mouth) {
   }
 }
 
-function setGeoHighlight(name, geoType) {
-  if (!name) {
+function setGeoHighlight(name, geoType, nameRu) {
+  if (!name && !nameRu) {
     clearGeoHighlight();
     return;
   }
-  const baseFilter = ['==', ['get', 'name'], name];
+  // Если задан name_ru — матчим по нему (объединяет Donau+Danube → Дунай и т. п.).
+  // Иначе fallback на name.
+  const baseFilter = nameRu
+    ? ['any', ['==', ['get', 'name_ru'], nameRu], ['==', ['get', 'name'], name]]
+    : ['==', ['get', 'name'], name];
   // Fill: только для полигональных типов
   if (map.getLayer('geography-highlight-fill')) {
     map.setFilter('geography-highlight-fill', ['all',
@@ -1620,7 +1624,7 @@ function geographyPopup(e, picked) {
   const wikiUrl = name
     ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
     : null;
-  setGeoHighlight(p.name, p.geo_type);
+  setGeoHighlight(p.name, p.geo_type, p.name_ru);
   const el = document.getElementById('geo-info');
   if (!el) return;
   el.innerHTML = `
