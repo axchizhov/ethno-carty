@@ -144,40 +144,45 @@ def river_geometry(
     if not candidates:
         raise HTTPException(404, f"river not found: {name}")
 
-    def _flatten(geom: dict) -> list[list[float]]:
+    # Собираем все подсегменты со всех фич (NE может разрезать одну реку на несколько
+    # фич с разным name; внутри MultiLineString подсегменты тоже могут быть в произвольном
+    # порядке). После нормализации в pipeline каждый подсегмент уже идёт upstream→downstream,
+    # но сами подсегменты в storage-порядке — нет, поэтому нельзя брать просто first/last
+    # vertex flat-списка.
+    def _segments(geom: dict) -> list[list[list[float]]]:
         t = geom.get("type")
         if t == "LineString":
-            return list(geom["coordinates"])
+            c = geom["coordinates"]
+            return [c] if len(c) >= 2 else []
         if t == "MultiLineString":
-            out: list[list[float]] = []
-            for seg in geom["coordinates"]:
-                out.extend(seg)
-            return out
+            return [c for c in geom["coordinates"] if len(c) >= 2]
         return []
 
-    feats: list[tuple[list[float], list[float], dict]] = []
+    starts: list[list[float]] = []
+    ends: list[list[float]] = []
+    props_one = candidates[0].get("properties") or {}
     for f in candidates:
-        coords = _flatten(f.get("geometry") or {})
-        if len(coords) < 2:
-            continue
-        feats.append((coords[0], coords[-1], f.get("properties") or {}))
-    if not feats:
+        for seg in _segments(f.get("geometry") or {}):
+            starts.append(seg[0])
+            ends.append(seg[-1])
+    if not starts:
         raise HTTPException(404, "no LineString geometry")
 
-    if len(feats) == 1:
-        s, m, props = feats[0]
-        return {"name": props.get("name"), "name_ru": props.get("name_ru"), "source": s, "mouth": m}
-
-    # Несколько кусков — крайние точки цепочки. Считаем все starts и ends, выбираем пару
-    # (start_i, end_j) с максимальным расстоянием.
-    best = (-1.0, feats[0][0], feats[0][1], feats[0][2])
-    for si, ei, propsi in feats:
-        for sj, ej, propsj in feats:
-            d = ((si[0] - ej[0]) ** 2 + (si[1] - ej[1]) ** 2) ** 0.5
+    # Истинный исток / устье = пара (start_i, end_j) с максимальным расстоянием.
+    # После нормализации в pipeline это будет: исток = вершина, не являющаяся ничьим
+    # концом, устье = вершина, не являющаяся ничьим началом.
+    best = (-1.0, starts[0], ends[0])
+    for s in starts:
+        for e in ends:
+            d = (s[0] - e[0]) ** 2 + (s[1] - e[1]) ** 2
             if d > best[0]:
-                best = (d, si, ej, propsi)
-    _, src, mouth, props = best
-    return {"name": props.get("name"), "name_ru": props.get("name_ru"), "source": src, "mouth": mouth}
+                best = (d, s, e)
+    return {
+        "name": props_one.get("name"),
+        "name_ru": props_one.get("name_ru"),
+        "source": best[1],
+        "mouth": best[2],
+    }
 
 
 @app.get("/sketches")
