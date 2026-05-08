@@ -2808,27 +2808,46 @@ async function loadSketches() {
   list.forEach((s, i) => {
     const id = 'sketch-' + s.file.replace(/\.geojson$/, '').replace(/[^\w-]/g, '_');
     const color = SKETCH_PALETTE[i % SKETCH_PALETTE.length];
-    const lbl = document.createElement('label');
-    lbl.style.display = 'block';
-    lbl.style.margin = '4px 0';
-    lbl.innerHTML = `<input type="checkbox" data-sketch="${s.file}" data-color="${color}" data-sid="${id}">` +
-                    ` <span style="border-left:3px solid ${color};padding-left:6px;">${s.name}` +
-                    ` <span class="muted" style="font-size:10px;">(${s.feature_count})</span></span>` +
-                    (s.description ? `<div class="muted" style="font-size:10px;margin-left:22px;">${s.description}</div>` : '');
-    container.appendChild(lbl);
+    const wrap = document.createElement('div');
+    wrap.style.margin = '4px 0';
+    wrap.innerHTML =
+      `<label style="display:block;">` +
+      `<input type="checkbox" data-sketch="${s.file}" data-color="${color}" data-sid="${id}">` +
+      ` <span style="border-left:3px solid ${color};padding-left:6px;">${s.name}` +
+      ` <span class="muted" style="font-size:10px;">(${s.feature_count})</span></span>` +
+      (s.description ? `<div class="muted" style="font-size:10px;margin-left:22px;">${s.description}</div>` : '') +
+      `</label>` +
+      `<div id="${id}-temporal" class="sketch-temporal" style="display:none;margin:4px 0 4px 22px;"></div>`;
+    container.appendChild(wrap);
   });
   container.querySelectorAll('input[type=checkbox][data-sketch]').forEach(cb => {
     cb.addEventListener('change', () => toggleSketch(cb.dataset.sketch, cb.dataset.sid, cb.dataset.color, cb.checked));
   });
 }
 
+// Преобразование год CE → подпись «1500 CE» / «300 BCE».
+function _yearLabel(y) {
+  if (y === 0) return '0';
+  return y > 0 ? `${y} CE` : `${-y} BCE`;
+}
+
+// Активные фичи для текущего year — те, у которых [date_start, date_end] ∋ year.
+function _temporalFilter(year) {
+  return ['all',
+    ['<=', ['coalesce', ['to-number', ['get', 'date_start']], -99999], year],
+    ['>=', ['coalesce', ['to-number', ['get', 'date_end']],   99999], year],
+  ];
+}
+
 async function toggleSketch(file, sid, color, on) {
   const srcId = sid + '-src';
+  const temporalEl = document.getElementById(sid + '-temporal');
   if (!on) {
     for (const lid of [sid + '-fill', sid + '-line', sid + '-circle', sid + '-label']) {
       if (map.getLayer(lid)) map.removeLayer(lid);
     }
     if (map.getSource(srcId)) map.removeSource(srcId);
+    if (temporalEl) { temporalEl.style.display = 'none'; temporalEl.innerHTML = ''; }
     return;
   }
   let geo;
@@ -2838,10 +2857,38 @@ async function toggleSketch(file, sid, color, on) {
     geo = await r.json();
   } catch { return; }
   map.addSource(srcId, { type: 'geojson', data: geo });
-  // Полигоны
+
+  // Если в фичах есть date_start/date_end — рендерим слайдер эпох под чекбоксом.
+  const dates = (geo.features || [])
+    .map(f => f.properties || {})
+    .filter(p => Number.isFinite(+p.date_start) && Number.isFinite(+p.date_end))
+    .map(p => [+p.date_start, +p.date_end]);
+  let temporalActive = false;
+  let currentYear = null;
+  if (dates.length && temporalEl) {
+    temporalActive = true;
+    const yMin = Math.min(...dates.map(d => d[0]));
+    const yMax = Math.max(...dates.map(d => d[1]));
+    currentYear = Math.round((yMin + yMax) / 2);
+    temporalEl.style.display = '';
+    temporalEl.innerHTML =
+      `<div style="display:flex;align-items:center;gap:6px;font-size:11px;">` +
+      `<input type="range" min="${yMin}" max="${yMax}" step="10" value="${currentYear}" ` +
+      `id="${sid}-range" style="flex:1;">` +
+      `<span id="${sid}-year" style="min-width:62px;text-align:right;color:#f6c14b;">${_yearLabel(currentYear)}</span>` +
+      `</div>` +
+      `<div id="${sid}-active" class="muted" style="font-size:10px;margin-top:2px;"></div>`;
+  }
+  // Базовые геометрические фильтры (не временные).
+  const baseFillF   = ['any', ['==', ['geometry-type'], 'Polygon'], ['==', ['geometry-type'], 'MultiPolygon']];
+  const baseLineF   = ['!=', ['geometry-type'], 'Point'];
+  const basePointF  = ['==', ['geometry-type'], 'Point'];
+  // Объединяем геометрический фильтр с временным, если активен.
+  const wrap = (geomF) => temporalActive ? ['all', geomF, _temporalFilter(currentYear)] : geomF;
+
   map.addLayer({
     id: sid + '-fill', type: 'fill', source: srcId,
-    filter: ['any', ['==', ['geometry-type'], 'Polygon'], ['==', ['geometry-type'], 'MultiPolygon']],
+    filter: wrap(baseFillF),
     paint: {
       'fill-color': ['coalesce', ['get', 'color'], color],
       'fill-opacity': 0.30,
@@ -2850,17 +2897,16 @@ async function toggleSketch(file, sid, color, on) {
   });
   map.addLayer({
     id: sid + '-line', type: 'line', source: srcId,
-    filter: ['!=', ['geometry-type'], 'Point'],
+    filter: wrap(baseLineF),
     paint: {
       'line-color': ['coalesce', ['get', 'color'], color],
       'line-width': 2,
       'line-opacity': 0.9,
     },
   });
-  // Точки
   map.addLayer({
     id: sid + '-circle', type: 'circle', source: srcId,
-    filter: ['==', ['geometry-type'], 'Point'],
+    filter: wrap(basePointF),
     paint: {
       'circle-radius': ['coalesce', ['get', 'radius'], 6],
       'circle-color': ['coalesce', ['get', 'color'], color],
@@ -2868,8 +2914,7 @@ async function toggleSketch(file, sid, color, on) {
       'circle-stroke-width': 1.5,
     },
   });
-  // Подписи (если есть properties.name)
-  map.addLayer({
+  const labelLayer = {
     id: sid + '-label', type: 'symbol', source: srcId,
     layout: {
       'text-field': ['coalesce', ['get', 'name'], ''],
@@ -2880,14 +2925,47 @@ async function toggleSketch(file, sid, color, on) {
       'text-color': '#1a1a1a',
       'text-halo-color': '#fff', 'text-halo-width': 1.5,
     },
-  });
+  };
+  if (temporalActive) labelLayer.filter = _temporalFilter(currentYear);
+  map.addLayer(labelLayer);
+
+  // Слайдер эпох — обновление фильтров при перетаскивании.
+  if (temporalActive) {
+    const range = document.getElementById(sid + '-range');
+    const yEl   = document.getElementById(sid + '-year');
+    const aEl   = document.getElementById(sid + '-active');
+    const updateActive = (y) => {
+      const active = (geo.features || []).filter(f => {
+        const p = f.properties || {};
+        return Number.isFinite(+p.date_start) && Number.isFinite(+p.date_end)
+          && +p.date_start <= y && +p.date_end >= y;
+      });
+      const names = active.map(f => f.properties?.name).filter(Boolean);
+      aEl.textContent = names.length ? `Активно: ${names.length} (${names.slice(0,3).join(', ')}${names.length>3?'…':''})` : 'нет активных';
+    };
+    updateActive(currentYear);
+    range.addEventListener('input', () => {
+      const y = +range.value;
+      yEl.textContent = _yearLabel(y);
+      const t = _temporalFilter(y);
+      if (map.getLayer(sid + '-fill'))   map.setFilter(sid + '-fill',   ['all', baseFillF,  t]);
+      if (map.getLayer(sid + '-line'))   map.setFilter(sid + '-line',   ['all', baseLineF,  t]);
+      if (map.getLayer(sid + '-circle')) map.setFilter(sid + '-circle', ['all', basePointF, t]);
+      if (map.getLayer(sid + '-label'))  map.setFilter(sid + '-label',  t);
+      updateActive(y);
+    });
+  }
+
   // Click → попап с properties.
-  for (const lid of [sid + '-fill', sid + '-circle']) {
+  for (const lid of [sid + '-fill', sid + '-circle', sid + '-line']) {
     if (!map.getLayer(lid)) continue;
     map.on('click', lid, (e) => {
       const p = e.features[0]?.properties || {};
+      const dateLine = (Number.isFinite(+p.date_start) && Number.isFinite(+p.date_end))
+        ? `<div class="muted" style="font-size:11px;">${_yearLabel(+p.date_start)} — ${_yearLabel(+p.date_end)}</div>` : '';
       const html = `<div class="popup-content">
         <h3>${p.name || file}</h3>
+        ${dateLine}
         ${p.description ? `<div>${p.description}</div>` : ''}
         ${p.ai_warning ? `<div class="ai-warning">⚠ ${p.ai_warning}</div>` : ''}
         ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
