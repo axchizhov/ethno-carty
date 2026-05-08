@@ -277,6 +277,18 @@
       }
     },
     {
+      "id": "geography-rivers-hit",
+      "type": "line",
+      "source": "vectors",
+      "source-layer": "geography",
+      "filter": ["==", ["get", "geo_type"], "river"],
+      "paint": {
+        "line-color": "#000",
+        "line-width": 14,
+        "line-opacity": 0
+      }
+    },
+    {
       "id": "geography-river-arrows",
       "type": "symbol",
       "source": "vectors",

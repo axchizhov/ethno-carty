@@ -415,6 +415,7 @@ function applyBeyerLayer() {
 }
 
 const GEOGRAPHY_CLICK_LAYERS = [
+  'geography-rivers-hit',
   'geography-rivers',
   'geography-lakes',
   'geography-cities',
@@ -754,7 +755,7 @@ function applyFilters() {
     'geography-tundra',
     'geography-physical-labels',
     'geography-lakes',
-    'geography-rivers', 'geography-river-arrows', 'geography-river-labels',
+    'geography-rivers', 'geography-rivers-hit', 'geography-river-arrows', 'geography-river-labels',
     'geography-cities', 'geography-city-labels',
   ];
   for (const lid of geoLayers) {
