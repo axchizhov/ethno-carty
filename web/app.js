@@ -2162,23 +2162,22 @@ function allLayersRows(data, lat) {
   }
   // Палео-bio: 4 переменные в той же точке для другого среза времени.
   const pb = data.paleo_bio || null;
-  const paleoOn = !!pb;
-  const paleoYr = pb && pb.year_ce != null ? pb.year_ce : null;
+  // Палео-колонка показывается, если хоть один источник дал данные:
+  // CHELSA bio (палеоклимат) или Beyer (палеобиомы).
+  const paleoOn = !!pb || !!(data.beyer && data.beyer.biome_code != null);
+  const paleoYr = pb && pb.year_ce != null
+    ? pb.year_ce
+    : (data.beyer && data.beyer.year_ce != null ? data.beyer.year_ce : null);
   const sections = [
     { title: 'биом', rows: [
-      { key: 'biomes',             icon: '🌿', label: 'современный',
-        value: biomeRu, mergeValueCols: true },
+      { key: 'biomes',             icon: '🌿', label: 'тип',
+        value: biomeRu,
+        paleo: data.beyer && data.beyer.biome_code != null
+          ? (BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`)
+          : null,
+        mergeValueCols: true },
       { key: 'biomes',             icon: '🌳', label: 'экорегион',
         value: biome ? biome.eco_name : null, mergeValueCols: true },
-      ...(data.beyer && data.beyer.biome_code != null ? [{
-        key: 'paleo_biomes',
-        icon: '🍃',
-        label: 'палео (Beyer)',
-        value: (BEYER_LABELS[data.beyer.biome_code] || `BIOME4 ${data.beyer.biome_code}`)
-               + (data.beyer.year_ce != null
-                   ? ` <span style="color:#888;font-weight:400;">(${data.beyer.year_ce < 0 ? -data.beyer.year_ce + ' BCE' : data.beyer.year_ce + ' CE'})</span>`
-                   : ''),
-      }] : []),
     ]},
     { title: 'температура', rows: [
       { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',
