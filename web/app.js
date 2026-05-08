@@ -2391,11 +2391,8 @@ function allLayersRows(data, lat) {
             const sign = d > 0 ? '+' : '';
             const color = Math.abs(d) < 1e-9 ? '#888' : (d > 0 ? '#fe9b6e' : '#7eb8ff');
             const fmtD = Math.abs(d) >= 100 ? d.toFixed(0)
-                       : Math.abs(d) >= 10  ? d.toFixed(1)
                                             : d.toFixed(1);
-            const interp = DELTA_INTERPRETATION[r.key] || '';
-            const titleAttr = interp ? ` title="${interp.replace(/"/g, '&quot;')}"` : '';
-            dCell = `<span${titleAttr} style="color:${color};${interp ? 'cursor:help;border-bottom:1px dotted ' + color + ';' : ''}">${sign}${fmtD}</span>`;
+            dCell = `<span style="color:${color};">${sign}${fmtD}</span>`;
           }
           row += `<td style="padding:2px 0 2px 4px;text-align:right;font-size:11px;">${dCell}</td>`;
         }
@@ -2419,8 +2416,15 @@ function attachCtxRowTooltips(ctxBox) {
     const key = row.dataset.key;
     const lookupKey = key && key.includes(':') ? key.split(':')[1] : key;
     const desc = LAYER_DESCRIPTIONS[lookupKey];
-    if (!desc) { tooltip.style.display = 'none'; return; }
-    tooltip.textContent = desc;
+    const deltaInterp = DELTA_INTERPRETATION[key];
+    if (!desc && !deltaInterp) { tooltip.style.display = 'none'; return; }
+    // Объединяем описание + Δ-интерпретацию в одном тултипе.
+    let text = desc || '';
+    if (deltaInterp) {
+      if (text) text += '\n\n────────\n';
+      text += deltaInterp;
+    }
+    tooltip.textContent = text;
     tooltip.style.display = 'block';
     // Позиционируем слева от климатограф-панели, не от строки —
     // даёт стабильный отступ независимо от длины контента.
