@@ -2381,15 +2381,15 @@ function allLayersRows(data, lat) {
         }
         row += `<td style="padding:2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
         if (paleoOn) {
-          // Δ = палео − сейчас. Голубой если положительная (было > сейчас),
-          // оранжевый если отрицательная (было < сейчас).
+          // Δ = сейчас − палео. Положительная → сейчас больше/теплее/влажнее.
+          // Цвета: + красный (сейчас выросло), − голубой (сейчас уменьшилось).
           const numNow = parseNum(r.value);
           const numPaleo = parseNum(r.paleo);
           let dCell = '<span style="color:#555;">—</span>';
           if (numNow != null && numPaleo != null) {
-            const d = numPaleo - numNow;
+            const d = numNow - numPaleo;
             const sign = d > 0 ? '+' : '';
-            const color = Math.abs(d) < 1e-9 ? '#888' : (d > 0 ? '#7eb8ff' : '#fe9b6e');
+            const color = Math.abs(d) < 1e-9 ? '#888' : (d > 0 ? '#fe9b6e' : '#7eb8ff');
             const fmtD = Math.abs(d) >= 100 ? d.toFixed(0)
                        : Math.abs(d) >= 10  ? d.toFixed(1)
                                             : d.toFixed(1);
