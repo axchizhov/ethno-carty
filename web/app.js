@@ -1544,6 +1544,24 @@ function geographyPopup(e, picked) {
   if (p.adm0name) {
     extra += `<div class="meta">${p.adm0name}</div>`;
   }
+  // Для рек — координаты истока и устья (NE-LineString идёт downstream).
+  if (p.geo_type === 'river' && f.geometry) {
+    const fmtCoord = (lon, lat) =>
+      `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
+    let firstPt = null, lastPt = null;
+    if (f.geometry.type === 'LineString' && f.geometry.coordinates.length) {
+      firstPt = f.geometry.coordinates[0];
+      lastPt  = f.geometry.coordinates[f.geometry.coordinates.length - 1];
+    } else if (f.geometry.type === 'MultiLineString' && f.geometry.coordinates.length) {
+      const segs = f.geometry.coordinates;
+      firstPt = segs[0][0];
+      lastPt  = segs[segs.length - 1][segs[segs.length - 1].length - 1];
+    }
+    if (firstPt && lastPt) {
+      extra += `<div class="meta">🌱 исток: ${fmtCoord(firstPt[0], firstPt[1])}</div>`;
+      extra += `<div class="meta">🌊 устье: ${fmtCoord(lastPt[0], lastPt[1])}</div>`;
+    }
+  }
   const wikiUrl = name
     ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
     : null;
