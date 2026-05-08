@@ -217,10 +217,15 @@ def _save_rgb_geotiff(rgba: np.ndarray, ref_da: xr.DataArray, dst: Path) -> None
 
 
 def _to_web_mercator(src: Path, dst: Path) -> None:
+    """Explicit dst_transform по полным границам Web Mercator (избегает gap у антимеридиана)."""
+    from rasterio.transform import from_bounds
+    WM_X = 20037508.342789244
+    WM_Y = 20037508.342789244
     with rasterio.open(src) as s:
-        transform, width, height = calculate_default_transform(
-            s.crs, "EPSG:3857", s.width, s.height, *s.bounds
-        )
+        in_w = s.width
+        width = max(in_w, 1024) * 2
+        height = int(round(width * (WM_Y / WM_X)))
+        transform = from_bounds(-WM_X, -WM_Y, WM_X, WM_Y, width, height)
         kwargs = s.meta.copy()
         kwargs.update(crs="EPSG:3857", transform=transform, width=width, height=height)
         with rasterio.open(dst, "w", **kwargs) as d:
@@ -230,7 +235,7 @@ def _to_web_mercator(src: Path, dst: Path) -> None:
                     destination=rasterio.band(d, i),
                     src_transform=s.transform, src_crs=s.crs,
                     dst_transform=transform, dst_crs="EPSG:3857",
-                    resampling=Resampling.nearest,  # категориальный — nearest!
+                    resampling=Resampling.nearest,
                 )
 
 

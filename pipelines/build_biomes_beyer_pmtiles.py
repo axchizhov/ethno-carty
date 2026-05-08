@@ -93,10 +93,19 @@ def _save_rgba(rgba: np.ndarray, ref: rasterio.io.DatasetReader, dst: Path) -> N
 
 
 def _to_web_mercator(src: Path, dst: Path) -> None:
+    """Explicit dst_transform по полным границам Web Mercator —
+    избегает 4-км gap у антимеридиана, который даёт calculate_default_transform.
+    """
+    from rasterio.transform import from_bounds
+    WM_X = 20037508.342789244
+    WM_Y = 20037508.342789244  # ±85.0511°
     with rasterio.open(src) as s:
-        transform, width, height = calculate_default_transform(
-            s.crs, "EPSG:3857", s.width, s.height, *s.bounds
-        )
+        # Сохраняем относительный аспект исходного растра.
+        in_w, in_h = s.width, s.height
+        # Целевой растр: ширина max(in_w * 2, 2048), высота пропорционально.
+        width = max(in_w, 1024) * 2
+        height = int(round(width * (WM_Y / WM_X)))
+        transform = from_bounds(-WM_X, -WM_Y, WM_X, WM_Y, width, height)
         kwargs = s.meta.copy()
         kwargs.update(crs="EPSG:3857", transform=transform, width=width, height=height)
         with rasterio.open(dst, "w", **kwargs) as d:
