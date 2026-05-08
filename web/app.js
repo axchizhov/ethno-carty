@@ -287,8 +287,10 @@ let hydeYearIdx = 8;       // индекс в HYDE_YEARS (8 = 2000 CE по ум�
 let hydeSyncEra = true;    // снимается, когда пользователь двигает слайдер вручную
 let beyerYearCe = 1990;    // активный year_ce для Beyer-палеобиомов
 let beyerSyncEra = true;
-// Переменные, валидные для палео-подложки (есть pmtiles в bio_*_paleo_<year>.pmtiles).
-const PALEO_VARS = new Set(['bio_1', 'bio_4', 'bio_12', 'bio_15']);
+// Переменные, валидные для палео-подложки.
+// koppen — отдельный pmtiles 'koppen_paleo_<year>.pmtiles' (Кеппен, рассчит. из tas/pr).
+// bio_*  — pmtiles 'bio_X_paleo_<year>.pmtiles'.
+const PALEO_VARS = new Set(['koppen', 'bio_1', 'bio_4', 'bio_12', 'bio_15']);
 // Все климатические переменные — порядок задаёт валидность для bgLayer='climate'.
 const CLIMATE_VARS = [
   'koppen',
@@ -865,7 +867,7 @@ function applyBgLayer() {
   const layerDesc = document.getElementById('layer-desc');
   const layerColorbar = document.getElementById('layer-colorbar');
   if (koppenLegend) koppenLegend.style.display =
-    (bgLayer === 'climate' && currentLayer === 'koppen') ? 'block' : 'none';
+    ((bgLayer === 'climate' || bgLayer === 'paleo') && currentLayer === 'koppen') ? 'block' : 'none';
   if (biomesLegend) biomesLegend.style.display = (bgLayer === 'biomes') ? 'block' : 'none';
   if (ethnicLegend) ethnicLegend.style.display = (bgLayer === 'ethnic') ? 'block' : 'none';
   if (layerDesc) layerDesc.style.display =

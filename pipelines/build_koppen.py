@@ -252,6 +252,11 @@ def _build_pmtiles(rgb_3857: Path, mbtiles: Path, pmtiles: Path, layer_name: str
 def main(
     source: str = typer.Option("worldclim", help="Поддиректория в data/processed/"),
     out_name: str = typer.Option("koppen", help="Имя итогового PMTiles"),
+    t_prefix: str = typer.Option("tavg", help="Префикс файлов T: tavg (WorldClim) | tas (CHELSA)"),
+    p_prefix: str = typer.Option("prec", help="Префикс файлов P: prec (WorldClim) | pr (CHELSA)"),
+    t_scale: float = typer.Option(1.0, help="T scale (CHELSA: 0.1)"),
+    t_offset: float = typer.Option(0.0, help="T offset °C (CHELSA: -273.15 для K→°C)"),
+    p_scale: float = typer.Option(1.0, help="P scale (CHELSA: 0.1)"),
 ) -> None:
     src_folder = PROCESSED_DIR / source
     if not src_folder.exists():
@@ -259,8 +264,13 @@ def main(
             f"Нет {src_folder.relative_to(ROOT)} — сначала запусти download/обработку климата"
         )
     typer.echo(f"==> Кеппен-Гейгер из {source}")
-    t, ref_da = _stack_months(src_folder, "tavg")
-    p, _     = _stack_months(src_folder, "prec")
+    t, ref_da = _stack_months(src_folder, t_prefix)
+    p, _     = _stack_months(src_folder, p_prefix)
+    # CHELSA-TraCE21k: tas в K×10, pr в mm×10. Конвертация в °C / mm.
+    if t_scale != 1.0 or t_offset != 0.0:
+        t = t * t_scale + t_offset
+    if p_scale != 1.0:
+        p = p * p_scale
     h, w = t.shape[1:]
     typer.echo(f"  • сетка {h}×{w}")
 
