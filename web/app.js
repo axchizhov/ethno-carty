@@ -341,13 +341,25 @@ function nearestHydeIdx() {
   const e = eras.find(x => x.id === currentEra);
   if (!e) return HYDE_YEARS.length - 1;
   const mid = ((e.date_start ?? 0) + (e.date_end ?? 0)) / 2;
+  return _nearestHydeIdxToYear(mid);
+}
+
+function _nearestHydeIdxToYear(year_ce) {
   let best = 0;
-  let bestDist = Math.abs(mid - HYDE_YEARS[0].year);
+  let bestDist = Math.abs(year_ce - HYDE_YEARS[0].year);
   for (let i = 1; i < HYDE_YEARS.length; i++) {
-    const d = Math.abs(mid - HYDE_YEARS[i].year);
+    const d = Math.abs(year_ce - HYDE_YEARS[i].year);
     if (d < bestDist) { best = i; bestDist = d; }
   }
   return best;
+}
+
+// Какую HYDE-метку использовать для исторического контекста в правой панели.
+// При bgLayer='hyde' — слайдер HYDE; иначе — ближайшая к палео-году.
+function activeHydeLabel() {
+  if (bgLayer === 'hyde') return HYDE_YEARS[hydeYearIdx].label;
+  const idx = _nearestHydeIdxToYear(paleoYearCe);
+  return HYDE_YEARS[idx].label;
 }
 
 function formatHydeYear(year) {
@@ -1758,7 +1770,7 @@ async function refreshClimPanel() {
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const hydeReq = histActive
-      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${HYDE_YEARS[hydeYearIdx].label}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${activeHydeLabel()}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const r = await climReq;
     if (!r.ok) return;
@@ -1795,7 +1807,7 @@ map.on('dblclick', async (e) => {
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const hydeReq = histActive
-      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${HYDE_YEARS[hydeYearIdx].label}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${activeHydeLabel()}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const r = await climReq;
     if (!r.ok) {
@@ -2257,10 +2269,11 @@ function allLayersRows(data, lat) {
     ...(data.hyde ? [{ title: `землепользование · HYDE (${data.hyde.year_label || ''})`, rows: [
       { key: 'hyde:popd',     icon: '👥', label: 'население',
         value: data.hyde.popd != null ? `${fmt(data.hyde.popd, 1)} чел/км²` : null },
+      // cropland и grazing в HYDE 3.3 — км² на 5' ячейку (≈85·cos(lat) км²).
       { key: 'hyde:cropland', icon: '🌾', label: 'пашня',
-        value: data.hyde.cropland != null ? `${(data.hyde.cropland * 100).toFixed(1)} %` : null },
+        value: data.hyde.cropland != null ? `${fmt(data.hyde.cropland, 1)} км²` : null },
       { key: 'hyde:grazing',  icon: '🐑', label: 'пастбища',
-        value: data.hyde.grazing != null ? `${(data.hyde.grazing * 100).toFixed(1)} %` : null },
+        value: data.hyde.grazing != null ? `${fmt(data.hyde.grazing, 1)} км²` : null },
     ]}] : []),
   ];
   // Активный ключ
