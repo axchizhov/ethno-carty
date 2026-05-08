@@ -1471,6 +1471,65 @@ function clearGeoHighlight() {
   for (const lid of ['geography-highlight-fill', 'geography-highlight-line', 'geography-highlight-circle']) {
     if (map.getLayer(lid)) map.setFilter(lid, ['==', ['get', 'name'], '__none__']);
   }
+  setRiverEndpoints(null, null);
+}
+
+// Подсветка истока/устья реки — два кружка с подписями.
+function setRiverEndpoints(source, mouth) {
+  const srcId = 'river-endpoints-source';
+  const features = [];
+  if (source) features.push({
+    type: 'Feature', properties: { kind: 'source', label: '🌱 исток' },
+    geometry: { type: 'Point', coordinates: source },
+  });
+  if (mouth) features.push({
+    type: 'Feature', properties: { kind: 'mouth', label: '🌊 устье' },
+    geometry: { type: 'Point', coordinates: mouth },
+  });
+  const data = { type: 'FeatureCollection', features };
+  const existing = map.getSource(srcId);
+  if (existing) {
+    existing.setData(data);
+  } else {
+    map.addSource(srcId, { type: 'geojson', data });
+    map.addLayer({
+      id: 'river-endpoints-halo', type: 'circle', source: srcId,
+      paint: {
+        'circle-radius': 11,
+        'circle-color': '#fff',
+        'circle-opacity': 0.85,
+        'circle-stroke-color': '#1a1a1a',
+        'circle-stroke-width': 1,
+      },
+    });
+    map.addLayer({
+      id: 'river-endpoints-circle', type: 'circle', source: srcId,
+      paint: {
+        'circle-radius': 7,
+        'circle-color': ['match', ['get', 'kind'],
+          'source', '#3aa260',  // зелёный исток
+          'mouth',  '#3a7e9c',  // синий устье
+          '#888'],
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 2,
+      },
+    });
+    map.addLayer({
+      id: 'river-endpoints-label', type: 'symbol', source: srcId,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-size': 12,
+        'text-anchor': 'top',
+        'text-offset': [0, 0.9],
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': '#1a1a1a',
+        'text-halo-color': '#fff',
+        'text-halo-width': 2,
+      },
+    });
+  }
 }
 
 function setGeoHighlight(name, geoType) {
@@ -1544,10 +1603,8 @@ function geographyPopup(e, picked) {
   if (p.adm0name) {
     extra += `<div class="meta">${p.adm0name}</div>`;
   }
-  // Для рек — координаты истока и устья (NE-LineString идёт downstream).
+  // Для рек — отрисуем маркеры истока и устья прямо на карте.
   if (p.geo_type === 'river' && f.geometry) {
-    const fmtCoord = (lon, lat) =>
-      `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
     let firstPt = null, lastPt = null;
     if (f.geometry.type === 'LineString' && f.geometry.coordinates.length) {
       firstPt = f.geometry.coordinates[0];
@@ -1557,10 +1614,9 @@ function geographyPopup(e, picked) {
       firstPt = segs[0][0];
       lastPt  = segs[segs.length - 1][segs[segs.length - 1].length - 1];
     }
-    if (firstPt && lastPt) {
-      extra += `<div class="meta">🌱 исток: ${fmtCoord(firstPt[0], firstPt[1])}</div>`;
-      extra += `<div class="meta">🌊 устье: ${fmtCoord(lastPt[0], lastPt[1])}</div>`;
-    }
+    setRiverEndpoints(firstPt, lastPt);
+  } else {
+    setRiverEndpoints(null, null);
   }
   const wikiUrl = name
     ? `https://ru.wikipedia.org/wiki/${encodeURIComponent(name)}`
