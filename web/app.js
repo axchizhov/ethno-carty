@@ -1603,18 +1603,18 @@ function geographyPopup(e, picked) {
   if (p.adm0name) {
     extra += `<div class="meta">${p.adm0name}</div>`;
   }
-  // Для рек — отрисуем маркеры истока и устья прямо на карте.
-  if (p.geo_type === 'river' && f.geometry) {
-    let firstPt = null, lastPt = null;
-    if (f.geometry.type === 'LineString' && f.geometry.coordinates.length) {
-      firstPt = f.geometry.coordinates[0];
-      lastPt  = f.geometry.coordinates[f.geometry.coordinates.length - 1];
-    } else if (f.geometry.type === 'MultiLineString' && f.geometry.coordinates.length) {
-      const segs = f.geometry.coordinates;
-      firstPt = segs[0][0];
-      lastPt  = segs[segs.length - 1][segs[segs.length - 1].length - 1];
-    }
-    setRiverEndpoints(firstPt, lastPt);
+  // Для рек — подсветим исток и устье. f.geometry от queryRenderedFeatures обрезана
+  // по тайлу, поэтому идём на сервер за полной не-обрезанной геометрией из geography.geojson.
+  if (p.geo_type === 'river' && p.name) {
+    const qs = new URLSearchParams({ name: p.name });
+    if (p.name_ru) qs.set('name_ru', p.name_ru);
+    fetch('/river_geometry?' + qs.toString())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.source && d.mouth) setRiverEndpoints(d.source, d.mouth);
+        else setRiverEndpoints(null, null);
+      })
+      .catch(() => setRiverEndpoints(null, null));
   } else {
     setRiverEndpoints(null, null);
   }
@@ -2790,4 +2790,116 @@ map.on('load', async () => {
   bgLayer = 'none';
   document.getElementById('koppen-legend').style.display = 'none';
   applyBgLayer();
+  loadSketches();
 });
+
+// ─── Sketch sandbox: эфемерные GeoJSON-overlays из catalog/sketches/ ───
+// Подгружает список с /sketches → создаёт чекбокс на каждый файл в блоке
+// «🧪 Эксперименты». Toggle добавляет/удаляет MapLibre source + layers.
+
+const SKETCH_PALETTE = ['#f6c14b', '#7eb8ff', '#fe9b6e', '#3aa260', '#a569bd',
+                        '#5dade2', '#e74c3c', '#cdb04a', '#9b59b6'];
+
+async function loadSketches() {
+  let list = [];
+  try {
+    const r = await fetch('/sketches');
+    if (r.ok) list = await r.json();
+  } catch { return; }
+  const block = document.getElementById('sketches-block');
+  const container = document.getElementById('sketches-list');
+  if (!block || !container) return;
+  if (!list.length) { block.style.display = 'none'; return; }
+  block.style.display = '';
+  container.innerHTML = '';
+  list.forEach((s, i) => {
+    const id = 'sketch-' + s.file.replace(/\.geojson$/, '').replace(/[^\w-]/g, '_');
+    const color = SKETCH_PALETTE[i % SKETCH_PALETTE.length];
+    const lbl = document.createElement('label');
+    lbl.style.display = 'block';
+    lbl.style.margin = '4px 0';
+    lbl.innerHTML = `<input type="checkbox" data-sketch="${s.file}" data-color="${color}" data-sid="${id}">` +
+                    ` <span style="border-left:3px solid ${color};padding-left:6px;">${s.name}` +
+                    ` <span class="muted" style="font-size:10px;">(${s.feature_count})</span></span>` +
+                    (s.description ? `<div class="muted" style="font-size:10px;margin-left:22px;">${s.description}</div>` : '');
+    container.appendChild(lbl);
+  });
+  container.querySelectorAll('input[type=checkbox][data-sketch]').forEach(cb => {
+    cb.addEventListener('change', () => toggleSketch(cb.dataset.sketch, cb.dataset.sid, cb.dataset.color, cb.checked));
+  });
+}
+
+async function toggleSketch(file, sid, color, on) {
+  const srcId = sid + '-src';
+  if (!on) {
+    for (const lid of [sid + '-fill', sid + '-line', sid + '-circle', sid + '-label']) {
+      if (map.getLayer(lid)) map.removeLayer(lid);
+    }
+    if (map.getSource(srcId)) map.removeSource(srcId);
+    return;
+  }
+  let geo;
+  try {
+    const r = await fetch('/sketches/' + file);
+    if (!r.ok) return;
+    geo = await r.json();
+  } catch { return; }
+  map.addSource(srcId, { type: 'geojson', data: geo });
+  // Полигоны
+  map.addLayer({
+    id: sid + '-fill', type: 'fill', source: srcId,
+    filter: ['any', ['==', ['geometry-type'], 'Polygon'], ['==', ['geometry-type'], 'MultiPolygon']],
+    paint: {
+      'fill-color': ['coalesce', ['get', 'color'], color],
+      'fill-opacity': 0.30,
+      'fill-outline-color': ['coalesce', ['get', 'color'], color],
+    },
+  });
+  map.addLayer({
+    id: sid + '-line', type: 'line', source: srcId,
+    filter: ['!=', ['geometry-type'], 'Point'],
+    paint: {
+      'line-color': ['coalesce', ['get', 'color'], color],
+      'line-width': 2,
+      'line-opacity': 0.9,
+    },
+  });
+  // Точки
+  map.addLayer({
+    id: sid + '-circle', type: 'circle', source: srcId,
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: {
+      'circle-radius': ['coalesce', ['get', 'radius'], 6],
+      'circle-color': ['coalesce', ['get', 'color'], color],
+      'circle-stroke-color': '#fff',
+      'circle-stroke-width': 1.5,
+    },
+  });
+  // Подписи (если есть properties.name)
+  map.addLayer({
+    id: sid + '-label', type: 'symbol', source: srcId,
+    layout: {
+      'text-field': ['coalesce', ['get', 'name'], ''],
+      'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.8],
+      'text-allow-overlap': false,
+    },
+    paint: {
+      'text-color': '#1a1a1a',
+      'text-halo-color': '#fff', 'text-halo-width': 1.5,
+    },
+  });
+  // Click → попап с properties.
+  for (const lid of [sid + '-fill', sid + '-circle']) {
+    if (!map.getLayer(lid)) continue;
+    map.on('click', lid, (e) => {
+      const p = e.features[0]?.properties || {};
+      const html = `<div class="popup-content">
+        <h3>${p.name || file}</h3>
+        ${p.description ? `<div>${p.description}</div>` : ''}
+        ${p.ai_warning ? `<div class="ai-warning">⚠ ${p.ai_warning}</div>` : ''}
+        ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
+      </div>`;
+      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+    });
+  }
+}

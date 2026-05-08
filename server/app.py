@@ -30,6 +30,7 @@ WORLDCLIM_DIR = ROOT / "data" / "processed" / "worldclim"
 DEM_DIR = ROOT / "data" / "processed" / "dem"
 SOILS_DIR = ROOT / "data" / "processed" / "soils"
 BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
+GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
 CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 CRU_STD_DIR = ROOT / "data" / "processed" / "cru_std"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
@@ -42,6 +43,7 @@ app.add_middleware(
 
 _TIF_CACHE: dict[Path, xr.DataArray] = {}
 _BIOMES: list[tuple[dict, Any]] | None = None  # (props, shapely-geom)
+_RIVERS_INDEX: dict[str, list[dict]] | None = None  # name → list of full features
 
 
 def _open_tif(path: Path) -> xr.DataArray:
@@ -104,6 +106,111 @@ def _resolve_era_dates(era: dict) -> dict:
         "climate_slice_bp": era.get("climate_slice_bp"),
         "is_regional": False,
     }
+
+
+def _load_rivers_index() -> dict[str, list[dict]]:
+    """Индекс рек из geography.geojson по name и name_ru → полные геометрии (не-обрезанные)."""
+    global _RIVERS_INDEX
+    if _RIVERS_INDEX is not None:
+        return _RIVERS_INDEX
+    idx: dict[str, list[dict]] = {}
+    if GEOGRAPHY_FILE.exists():
+        data = json.loads(GEOGRAPHY_FILE.read_text())
+        for f in data.get("features", []):
+            p = f.get("properties") or {}
+            if p.get("geo_type") != "river":
+                continue
+            for key in (p.get("name"), p.get("name_ru")):
+                if key:
+                    idx.setdefault(key, []).append(f)
+    _RIVERS_INDEX = idx
+    return idx
+
+
+@app.get("/river_geometry")
+def river_geometry(
+    name: str = Query(...),
+    name_ru: str | None = Query(None),
+) -> dict:
+    """Возвращает исток/устье реки. NE может разрезать одну реку на несколько фич с
+    разными `name` (Donau / Danube), но единым `name_ru` (Дунай). Если name_ru задан
+    и матчит несколько — объединяем: source/mouth = пара (start_i, end_j) на максимальном
+    расстоянии (соответствует крайним точкам цепочки русел)."""
+    idx = _load_rivers_index()
+    if name_ru and name_ru in idx and len(idx[name_ru]) >= 1:
+        candidates = idx[name_ru]
+    else:
+        candidates = idx.get(name, [])
+    if not candidates:
+        raise HTTPException(404, f"river not found: {name}")
+
+    def _flatten(geom: dict) -> list[list[float]]:
+        t = geom.get("type")
+        if t == "LineString":
+            return list(geom["coordinates"])
+        if t == "MultiLineString":
+            out: list[list[float]] = []
+            for seg in geom["coordinates"]:
+                out.extend(seg)
+            return out
+        return []
+
+    feats: list[tuple[list[float], list[float], dict]] = []
+    for f in candidates:
+        coords = _flatten(f.get("geometry") or {})
+        if len(coords) < 2:
+            continue
+        feats.append((coords[0], coords[-1], f.get("properties") or {}))
+    if not feats:
+        raise HTTPException(404, "no LineString geometry")
+
+    if len(feats) == 1:
+        s, m, props = feats[0]
+        return {"name": props.get("name"), "name_ru": props.get("name_ru"), "source": s, "mouth": m}
+
+    # Несколько кусков — крайние точки цепочки. Считаем все starts и ends, выбираем пару
+    # (start_i, end_j) с максимальным расстоянием.
+    best = (-1.0, feats[0][0], feats[0][1], feats[0][2])
+    for si, ei, propsi in feats:
+        for sj, ej, propsj in feats:
+            d = ((si[0] - ej[0]) ** 2 + (si[1] - ej[1]) ** 2) ** 0.5
+            if d > best[0]:
+                best = (d, si, ej, propsi)
+    _, src, mouth, props = best
+    return {"name": props.get("name"), "name_ru": props.get("name_ru"), "source": src, "mouth": mouth}
+
+
+@app.get("/sketches")
+def sketches_list() -> list[dict]:
+    """Список временных GeoJSON-эскизов в catalog/sketches/.
+    Для исследовательских overlay'ев, которые не идут в основной vectors.pmtiles."""
+    sketches_dir = ROOT / "catalog" / "sketches"
+    out: list[dict] = []
+    if not sketches_dir.exists():
+        return out
+    for p in sorted(sketches_dir.glob("*.geojson")):
+        try:
+            data = json.loads(p.read_text())
+            out.append({
+                "file": p.name,
+                "name": data.get("name") or p.stem,
+                "description": data.get("description"),
+                "feature_count": len(data.get("features", [])),
+            })
+        except Exception:
+            pass
+    return out
+
+
+@app.get("/sketches/{name}")
+def sketch_file(name: str) -> FileResponse:
+    """Отдача конкретного эскиза по имени файла."""
+    if not name.endswith(".geojson") or "/" in name or ".." in name:
+        raise HTTPException(400, "Только *.geojson, без подкаталогов.")
+    path = ROOT / "catalog" / "sketches" / name
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="application/json")
 
 
 @app.get("/eras")
