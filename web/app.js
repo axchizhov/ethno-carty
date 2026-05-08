@@ -2180,8 +2180,9 @@ function allLayersRows(data, lat) {
     ]},
     { title: 'температура', rows: [
       { key: 'climate:koppen',     icon: '🗺', label: 'Кеппен',
-        value: koppen ? `<span title="${koppen.ru}">${koppen.code}</span>` : null,
-        paleo: paleoKoppen ? `<span title="${paleoKoppen.ru}">${paleoKoppen.code}</span>` : null },
+        value: koppen ? `${koppen.code} — ${koppen.ru}` : null,
+        paleo: paleoKoppen ? `${paleoKoppen.code} — ${paleoKoppen.ru}` : null,
+        mergeValueCols: true },
       { key: 'climate:bio_1',      icon: '🌡', label: 'ср. за год',    value: data.bio_1 != null ? fmt(data.bio_1, 1, ' °C') : null,
         paleo: pb && pb.bio_1 != null ? fmt(pb.bio_1, 1, ' °C') : null },
       { key: 'climate:tavg_01',    icon: '❄',  label: 'январь',        value: t.length ? fmt(t[0], 1, ' °C') : null },
@@ -2260,13 +2261,22 @@ function allLayersRows(data, lat) {
       const valText = r.value != null ? r.value : '<span style="color:#666;">—</span>';
       let row = `<tr class="ctx-row" data-key="${r.key}" style="${trStyle}">` +
                 `<td style="padding:2px 0;text-align:left;opacity:0.85;">${r.icon || ''}</td>` +
-                `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>` +
-                `<td style="padding:2px 4px 2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
-      if (paleoOn) {
-        const pVal = r.paleo != null
-          ? `<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span>`
-          : '<span style="color:#555;">—</span>';
-        row += `<td style="padding:2px 0;text-align:left;word-break:break-word;">${pVal}</td>`;
+                `<td style="padding:2px 8px 2px 0;color:${lblColor};text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</td>`;
+      // Особый режим: длинное значение в две строки на двух колонках (Кеппен).
+      if (paleoOn && r.mergeValueCols) {
+        const lineNow   = `<div><span style="color:#888;">сейчас:</span> <span style="color:${valColor};font-weight:${valWeight};">${valText}</span></div>`;
+        const linePaleo = r.paleo != null
+          ? `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span></div>`
+          : `<div><span style="color:#888;">палео:</span>&nbsp;&nbsp;<span style="color:#555;">—</span></div>`;
+        row += `<td colspan="2" style="padding:2px 0;text-align:left;word-break:break-word;line-height:1.35;">${lineNow}${linePaleo}</td>`;
+      } else {
+        row += `<td style="padding:2px 4px 2px 0;color:${valColor};font-weight:${valWeight};text-align:left;word-break:break-word;">${valText}</td>`;
+        if (paleoOn) {
+          const pVal = r.paleo != null
+            ? `<span style="color:#7eb8ff;font-weight:${valWeight};">${r.paleo}</span>`
+            : '<span style="color:#555;">—</span>';
+          row += `<td style="padding:2px 0;text-align:left;word-break:break-word;">${pVal}</td>`;
+        }
       }
       row += `</tr>`;
       html += row;
