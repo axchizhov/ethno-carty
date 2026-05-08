@@ -381,6 +381,27 @@ def climatograph(
     )
 
 
+@app.get("/hyde_at")
+def hyde_at(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    year_label: str = Query(..., description="Метка года HYDE: 10000BC, 3000BC, 1000BC, 0AD, 1000AD, 1500AD, 1700AD, 1900AD, 2000AD"),
+) -> JSONResponse:
+    """Сэмпл трёх HYDE-переменных в точке: popd / cropland / grazing для year_label."""
+    HYDE_DIR = ROOT / "data" / "processed" / "hyde"
+    out: dict[str, Any] = {"year_label": year_label}
+    for var in ("popd", "cropland", "grazing"):
+        path = HYDE_DIR / f"{var}_{year_label}.tif"
+        if not path.exists():
+            out[var] = None
+            continue
+        try:
+            out[var] = _sample(_open_tif(path), lat, lon)
+        except Exception:
+            out[var] = None
+    return JSONResponse(out)
+
+
 @app.get("/biome_beyer")
 def biome_beyer(
     lat: float = Query(..., ge=-90, le=90),

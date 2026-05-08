@@ -1746,15 +1746,19 @@ async function refreshClimPanel() {
   if (!cg || cg.style.display === 'none') return;
   const { lat, lng } = lastClimPoint;
   try {
+    const histActive = ['paleo', 'paleo_biomes', 'hyde'].includes(bgLayer);
     const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
-    const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+    const paleoReq = (histActive && paleoYearCe !== 1990)
       ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
-    const paleoClimReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+    const paleoClimReq = (histActive && paleoYearCe !== 1990)
       ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
-    const beyerReq = (bgLayer === 'paleo_biomes')
+    const beyerReq = histActive
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const hydeReq = histActive
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${HYDE_YEARS[hydeYearIdx].label}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const r = await climReq;
     if (!r.ok) return;
@@ -1762,6 +1766,7 @@ async function refreshClimPanel() {
     data.paleo_bio = await paleoReq;
     data.paleo_clim = await paleoClimReq;
     data.beyer = await beyerReq;
+    data.hyde = await hydeReq;
     // Пере-рисовываем только таблицу — графики не трогаем.
     const ctxBox = document.getElementById('climatograph-context');
     if (ctxBox) {
@@ -1776,16 +1781,21 @@ map.on('dblclick', async (e) => {
   const { lat, lng } = e.lngLat;
   try {
     // Климатограф всегда из WorldClim (современный) — для стабильности графиков.
-    // Параллельно тянем палео-bio + палео-климат (12 monthly tas/pr) + Beyer.
+    // Если активна ЛЮБАЯ историческая подложка (paleo / paleo_biomes / hyde),
+    // тянем все четыре палео-источника: bio, monthly клим, Beyer, HYDE.
+    const histActive = ['paleo', 'paleo_biomes', 'hyde'].includes(bgLayer);
     const climReq = fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}`);
-    const paleoReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+    const paleoReq = (histActive && paleoYearCe !== 1990)
       ? fetch(`/paleo_bio?lat=${lat}&lon=${lng}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
-    const paleoClimReq = (bgLayer === 'paleo' && paleoYearCe !== 1990)
+    const paleoClimReq = (histActive && paleoYearCe !== 1990)
       ? fetch(`/climatograph?lat=${lat}&lon=${lng}&era=${currentEra}&year_ce=${paleoYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
-    const beyerReq = (bgLayer === 'paleo_biomes')
+    const beyerReq = histActive
       ? fetch(`/biome_beyer?lat=${lat}&lon=${lng}&year_ce=${beyerYearCe}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null);
+    const hydeReq = histActive
+      ? fetch(`/hyde_at?lat=${lat}&lon=${lng}&year_label=${HYDE_YEARS[hydeYearIdx].label}`).then(r => r.ok ? r.json() : null).catch(() => null)
       : Promise.resolve(null);
     const r = await climReq;
     if (!r.ok) {
@@ -1796,6 +1806,7 @@ map.on('dblclick', async (e) => {
     data.paleo_bio = await paleoReq;
     data.paleo_clim = await paleoClimReq;
     data.beyer = await beyerReq;
+    data.hyde = await hydeReq;
     lastClimPoint = { lat, lng };
     showClimatograph(data, lat, lng);
   } catch {
@@ -2243,6 +2254,14 @@ function allLayersRows(data, lat) {
         value: data.soil_name || (data.soil_code != null ? `WRB ${data.soil_code}` : null),
         mergeValueCols: true },
     ]},
+    ...(data.hyde ? [{ title: `землепользование · HYDE (${data.hyde.year_label || ''})`, rows: [
+      { key: 'hyde:popd',     icon: '👥', label: 'население',
+        value: data.hyde.popd != null ? `${fmt(data.hyde.popd, 1)} чел/км²` : null },
+      { key: 'hyde:cropland', icon: '🌾', label: 'пашня',
+        value: data.hyde.cropland != null ? `${(data.hyde.cropland * 100).toFixed(1)} %` : null },
+      { key: 'hyde:grazing',  icon: '🐑', label: 'пастбища',
+        value: data.hyde.grazing != null ? `${(data.hyde.grazing * 100).toFixed(1)} %` : null },
+    ]}] : []),
   ];
   // Активный ключ
   const activeKey =
