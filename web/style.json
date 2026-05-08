@@ -294,15 +294,14 @@
       "source": "vectors",
       "source-layer": "geography",
       "filter": ["all",
-        ["==", ["get", "geo_type"], "river"],
+        ["==", ["get", "geo_type"], "river_arrow"],
         ["<=", ["coalesce", ["to-number", ["get", "scalerank"]], 99], 5]
       ],
       "minzoom": 3,
       "layout": {
-        "symbol-placement": "line",
-        "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 3, 120, 6, 200, 9, 320],
         "icon-image": "arrow-river",
         "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.45, 6, 0.65, 9, 0.85],
+        "icon-rotate": ["get", "bearing"],
         "icon-rotation-alignment": "map",
         "icon-pitch-alignment": "map",
         "icon-keep-upright": false,
