@@ -278,7 +278,17 @@ let bordersVisible = false;
 let osmHistoricVisible = false;
 let mineralsVisible = false;
 let murdockVisible = false;
+let murdockSubsVisible = false;
 let glottologVisible = false;
+
+const SUBS_RU = {
+  agriculture: 'земледелие',
+  animal_husbandry: 'скотоводство',
+  fishing: 'рыболовство',
+  hunting: 'охота',
+  gathering: 'собирательство',
+};
+const SUBS_BIN_LABEL = ['0–5%', '6–15%', '16–25%', '26–35%', '36–45%', '46–55%', '56–65%', '66–75%', '76–85%', '86–100%'];
 let paleoSyncEra = true;
 let paleoYearCe = 1990;
 let timeAxis = [];  // загружается с /time_axis
@@ -480,6 +490,7 @@ const showRoads = document.getElementById('show-roads');
 const showSatellite = document.getElementById('show-satellite');
 const showMinerals = document.getElementById('show-minerals');
 const showMurdock = document.getElementById('show-murdock');
+const showMurdockSubs = document.getElementById('show-murdock-subs');
 const showGlottolog = document.getElementById('show-glottolog');
 
 // 4. Загрузка хронологий и эпох с бэкенда
@@ -1329,11 +1340,32 @@ showMinerals.addEventListener('change', () => {
 
 showMurdock.addEventListener('change', () => {
   murdockVisible = showMurdock.checked;
+  if (murdockVisible && showMurdockSubs.checked) {
+    showMurdockSubs.checked = false;
+    murdockSubsVisible = false;
+    if (map.getLayer('murdock-subsistence')) map.setLayoutProperty('murdock-subsistence', 'visibility', 'none');
+    const sl = document.getElementById('murdock-subs-legend'); if (sl) sl.style.display = 'none';
+  }
   if (map.getLayer('murdock')) {
     map.setLayoutProperty('murdock', 'visibility', murdockVisible ? 'visible' : 'none');
   }
   const legend = document.getElementById('murdock-legend');
   if (legend) legend.style.display = murdockVisible ? 'block' : 'none';
+});
+
+showMurdockSubs.addEventListener('change', () => {
+  murdockSubsVisible = showMurdockSubs.checked;
+  if (murdockSubsVisible && showMurdock.checked) {
+    showMurdock.checked = false;
+    murdockVisible = false;
+    if (map.getLayer('murdock')) map.setLayoutProperty('murdock', 'visibility', 'none');
+    const ml = document.getElementById('murdock-legend'); if (ml) ml.style.display = 'none';
+  }
+  if (map.getLayer('murdock-subsistence')) {
+    map.setLayoutProperty('murdock-subsistence', 'visibility', murdockSubsVisible ? 'visible' : 'none');
+  }
+  const legend = document.getElementById('murdock-subs-legend');
+  if (legend) legend.style.display = murdockSubsVisible ? 'block' : 'none';
 });
 
 showGlottolog.addEventListener('change', () => {
@@ -1387,6 +1419,39 @@ map.on('mouseenter', 'murdock', () => {
   if (murdockVisible) map.getCanvas().style.cursor = 'pointer';
 });
 map.on('mouseleave', 'murdock', () => map.getCanvas().style.cursor = '');
+
+map.on('click', 'murdock-subsistence', (e) => {
+  if (!murdockSubsVisible) return;
+  const f = e.features[0];
+  const p = f.properties || {};
+  // Сводка укладов: ранжируем по коду 0..9 убывающе.
+  const subsKeys = ['agriculture', 'animal_husbandry', 'fishing', 'hunting', 'gathering'];
+  const rows = subsKeys
+    .map(k => ({k, v: Number.isFinite(+p['subs_' + k]) ? +p['subs_' + k] : null}))
+    .filter(r => r.v !== null)
+    .sort((a, b) => b.v - a.v);
+  const subsHtml = rows.length
+    ? `<table style="width:100%;font-size:11px;margin-top:4px;border-collapse:collapse;">${
+        rows.map(r => `<tr><td style="padding:1px 4px;">${SUBS_RU[r.k] || r.k}</td><td style="padding:1px 4px;text-align:right;color:#aaa;">${SUBS_BIN_LABEL[r.v] || r.v}</td></tr>`).join('')
+      }</table>` : '';
+  const dom = p.subs_dom ? `<div class="meta">Доминирует: <strong style="color:#f6c14b;">${SUBS_RU[p.subs_dom] || p.subs_dom}</strong></div>` : '';
+  const html = `
+    <div class="popup-content">
+      <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="Murdock 1967 / D-PLACE CC0">📖</span></h3>
+      <div class="meta"><strong>${p.region_label || ''}</strong></div>
+      ${p.focal_year ? `<div class="meta">Дата описания: ~${p.focal_year} CE</div>` : ''}
+      ${dom}
+      ${subsHtml}
+      ${p.glottocode ? `<div class="meta" style="margin-top:4px;">Glottocode: <a href="https://glottolog.org/resource/languoid/id/${p.glottocode}" target="_blank">${p.glottocode}</a></div>` : ''}
+      ${p.hraf_link ? `<div class="source"><a href="${p.hraf_link}" target="_blank">HRAF eHRAF →</a></div>` : ''}
+      <div class="source">Murdock 1967, EA001–005 (via D-PLACE, CC0).</div>
+    </div>`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on('mouseenter', 'murdock-subsistence', () => {
+  if (murdockSubsVisible) map.getCanvas().style.cursor = 'pointer';
+});
+map.on('mouseleave', 'murdock-subsistence', () => map.getCanvas().style.cursor = '');
 
 map.on('click', 'ethnic-groups-fill', (e) => {
   if (bgLayer !== 'ethnic') return;

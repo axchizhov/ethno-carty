@@ -786,6 +786,28 @@
       }
     },
     {
+      "id": "murdock-subsistence",
+      "type": "circle",
+      "source": "vectors",
+      "source-layer": "murdock",
+      "layout": { "visibility": "none" },
+      "paint": {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 4, 8, 6.5],
+        "circle-color": [
+          "match", ["get", "subs_dom"],
+          "agriculture",      "#4a8d3a",
+          "animal_husbandry", "#d4a235",
+          "fishing",          "#4a90c2",
+          "hunting",          "#a0522d",
+          "gathering",        "#c2a05a",
+          "#888"
+        ],
+        "circle-stroke-color": "#1a1a1a",
+        "circle-stroke-width": 0.8,
+        "circle-opacity": 0.85
+      }
+    },
+    {
       "id": "ethnic-groups-fill",
       "type": "fill",
       "source": "vectors",
