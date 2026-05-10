@@ -792,18 +792,18 @@
       "source-layer": "murdock",
       "layout": { "visibility": "none" },
       "paint": {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 4.5, 8, 7],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 5, 8, 7.5],
         "circle-color": [
           "match", ["get", "subs_dom"],
-          "agriculture",      "#009E73",
-          "animal_husbandry", "#E91E63",
-          "fishing",          "#0072B2",
-          "hunting",          "#D55E00",
-          "gathering",        "#FFB000",
-          "#999"
+          "agriculture",      "#3aa260",
+          "animal_husbandry", "#e8a23a",
+          "fishing",          "#5a9bd5",
+          "hunting",          "#d57e6c",
+          "gathering",        "#9b59b6",
+          "#888"
         ],
-        "circle-stroke-color": "#1a1a1a",
-        "circle-stroke-width": 1.2,
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 0.8,
         "circle-opacity": 0.95
       }
     },
