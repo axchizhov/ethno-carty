@@ -796,10 +796,10 @@
         "circle-color": [
           "match", ["get", "subs_dom"],
           "agriculture",      "#3aa260",
-          "animal_husbandry", "#e8a23a",
+          "animal_husbandry", "#9b59b6",
           "fishing",          "#5a9bd5",
           "hunting",          "#d57e6c",
-          "gathering",        "#9b59b6",
+          "gathering",        "#e8a23a",
           "#888"
         ],
         "circle-stroke-color": "#fff",
