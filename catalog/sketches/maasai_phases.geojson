@@ -1,0 +1,319 @@
+{
+  "type": "FeatureCollection",
+  "name": "Масаи — фазы расселения и сезонные кочёвки",
+  "description": "Восточно-нилотские полукочевые скотоводы. 4 фазы: нилотская родина → расцвет «Маасайленда» → колониальное сжатие → современный ареал. Плюс сезонные перекочёвки и сакральные/опорные точки. AI-эскиз по обобщённым данным (Spear & Waller 1993; Galaty 1993; Sutton 1990; Hughes 2006), границы условные ±0.5–1°. Слайдер эпох: 1500 → 2025.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Масаи: нилотская родина (~1500–1700)",
+        "kind": "area",
+        "date_start": 1500, "date_end": 1700,
+        "description": "Прото-масаи как восточно-нилотская группа в районе оз. Туркана и нижней долины Нила. Один кластер с предками туркана, самбуру, караманджо, покот. Постепенный сдвиг на юг по Великому рифту вместе с одомашненным африканским зебу.",
+        "color": "#e8a23a",
+        "ai_warning": "AI-эскиз. Точная локализация прото-масайского кластера дискуссионная.",
+        "source_short": "Sutton 1990; Galaty 1993",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [35.0, 4.8], [37.5, 5.0], [37.8, 2.5], [36.5, 1.5],
+          [35.0, 2.0], [34.5, 3.5], [35.0, 4.8]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Маасайленд — расцвет (~1700–1880)",
+        "kind": "area",
+        "date_start": 1700, "date_end": 1880,
+        "description": "Пик масайской экспансии до катастрофы 1880-х (rinderpest 1889–91, оспа, засуха). Контролируют огромную полосу Великого рифта от северной Кении (предгорья Маунт-Кения) до центра Танганьики (район Додома), от оз. Виктория и Серенгети на западе до предгорий Усамбары на востоке. Дробление на «секции» (iloshon): Loita, Purko, Kisongo, Salei, Sikirari и др.",
+        "color": "#3aa260",
+        "ai_warning": "AI-эскиз. Границы «секций» внутри Маасайленда не показаны.",
+        "source_short": "Galaty 1993; Spear & Waller 1993; Sutton 1990",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [35.0, 1.2], [37.5, 0.5], [38.0, -1.5], [37.8, -3.0],
+          [37.0, -4.5], [35.8, -6.5], [34.0, -7.0], [33.0, -5.5],
+          [33.2, -3.5], [33.8, -1.5], [34.5, -0.2], [35.0, 1.2]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Колониальное сжатие (~1880–1920)",
+        "kind": "area",
+        "date_start": 1880, "date_end": 1920,
+        "description": "Катастрофа 1880–90-х: rinderpest истребил ~80% скота, оспа — ~60% людей; параллельно — британская и немецкая колонизация. Англо-масайские договоры 1904 и 1911 переселяют масаев в «Южный резерват» (нынешние Каджадо–Нарок), отторгая плодородную Лайкипию. В герм. Восточной Африке (потом брит. Танганьике) масаи оттеснены к Аруше и склонам Килиманджаро.",
+        "color": "#d57e6c",
+        "ai_warning": "AI-эскиз. Резерваты имели сложную ломаную границу — здесь упрощено.",
+        "source_short": "Sandford 1919; Hughes 2006; Spear & Waller 1993",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [34.0, -0.8], [37.0, -1.0], [37.5, -3.0], [36.5, -4.8],
+          [35.0, -5.0], [34.0, -3.5], [34.0, -0.8]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Современный ареал (~1950–2025)",
+        "kind": "area",
+        "date_start": 1950, "date_end": 2025,
+        "description": "Сильно фрагментирован: масаев исключили из создаваемых нац. парков (Серенгети 1959, Цаво, Меру, частично Мара). Кения: округа Каджадо, Нарок, Лайкипия (соседство с самбуру). Танзания: округа Аруша, Маньяра, Лонгидо, Симанджиро, Нгоронгоро (зона совместного использования). Усиление осёдлости и частичный переход на земледелие (особенно вокруг Нгоронгоро).",
+        "color": "#5a9bd5",
+        "ai_warning": "AI-эскиз. Конкретные границы округов не отрисованы.",
+        "source_short": "Hughes 2006; Galaty 1993; Anderson & Broch-Due 1999",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [[[34.5, -0.8], [36.9, -1.0], [36.9, -2.6], [35.5, -3.0],
+            [34.5, -2.5], [34.5, -0.8]]],
+          [[[36.5, 0.7], [37.8, 0.7], [37.8, -0.5], [36.5, -0.5],
+            [36.5, 0.7]]],
+          [[[35.0, -2.5], [37.2, -2.5], [37.2, -4.6], [35.5, -4.6],
+            [35.0, -3.5], [35.0, -2.5]]]
+        ]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Великая миграция масаев на юг (XVII–XIX вв.)",
+        "kind": "migration",
+        "date_start": 1600, "date_end": 1850,
+        "description": "Постепенное продвижение от Туркана-родины через Великий рифт на юг до центральной Танганьики. Не одномоментная миграция, а серия волн с вытеснением/ассимиляцией датуга, иракв и др. поздне-неолитических скотоводов.",
+        "color": "#c44d22",
+        "ai_warning": "AI-эскиз направления, не точный маршрут.",
+        "source_short": "Galaty 1993; Sutton 1990",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[36.0, 3.5], [36.2, 1.5], [36.0, 0.0], [36.0, -2.0], [35.8, -4.0], [35.5, -6.0]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Колониальное выселение из Лайкипии (1904, 1911)",
+        "kind": "migration",
+        "date_start": 1900, "date_end": 1920,
+        "description": "По Англо-масайским договорам 1904 и 1911 северные масаи (~30 тыс. чел., 200 тыс. голов скота) этапами перегнаны с плато Лайкипия в Южный резерват — освободили земли для британских поселенцев («White Highlands»).",
+        "color": "#7a2e1a",
+        "ai_warning": "AI-эскиз направления.",
+        "source_short": "Sandford 1919; Hughes 2006",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[36.5, 0.5], [36.7, -0.5], [36.8, -1.5], [36.78, -1.85]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Сезонная кочёвка: Мара ↔ Лоита",
+        "kind": "seasonal",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Сухой сезон (июнь–сент., янв.–февр.) — стада уходят на возвышенности Лоита (~2000 м, надёжные источники, лесо-степной пояс). Дождь (марс–май, окт.–дек.) — рассыпаются по саваннам Мары и Серенгети, где поднимается трава.",
+        "color": "#16a085",
+        "ai_warning": "AI-эскиз обобщённого вектора.",
+        "source_short": "Spencer 1988; Galaty 1993",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[35.13, -1.49], [35.92, -1.60]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Сезонная кочёвка: Амбосели ↔ Чулу/Килиманджаро",
+        "kind": "seasonal",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Сухой сезон — масаи Каджадо тянутся к талым источникам Килиманджаро и склонам Чулу-Хиллс. Дождь — в саванне Амбосели и низменности Селенкей.",
+        "color": "#16a085",
+        "ai_warning": "AI-эскиз обобщённого вектора.",
+        "source_short": "Western 1976; Spencer 1988",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[37.30, -2.70], [37.55, -2.45]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Сезонная кочёвка: Нгоронгоро ↔ кратерные равнины",
+        "kind": "seasonal",
+        "date_start": 1850, "date_end": 2025,
+        "description": "В Зоне совместного использования Нгоронгоро (NCA) масаи кочуют между кратерным дном (вечнозелёные пастбища) и западными равнинами Серенгети/Олдувай по сезонам.",
+        "color": "#16a085",
+        "ai_warning": "AI-эскиз обобщённого вектора.",
+        "source_short": "Homewood & Rodgers 1991",
+        "derivation": "ai_sketch_from_sources"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[35.55, -3.18], [35.20, -2.95]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Ол-Доиньо-Ленгай (Mountain of God)",
+        "kind": "site",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Активный карбонатитовый вулкан в Танзании (2962 м). Главная сакральная гора масаев — обиталище божества Engai. Цель паломничеств олойбонов (религиозных лидеров).",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Spencer 1988; Spear & Waller 1993",
+        "wikidata_qid": "Q1059745",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.91, -2.764]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Маунт-Сусва (Suswa)",
+        "kind": "site",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Вулкан с двойным кратером (2356 м), Кения. Сакральная гора масаев Кисонго и Парачу, ритуальное место.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Spencer 1988",
+        "wikidata_qid": "Q1949097",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [36.36, -1.18]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Энгаруку (Engaruka, доисторические руины)",
+        "kind": "site",
+        "date_start": 1500, "date_end": 1750,
+        "description": "Поселение земледельцев с ирригацией (XV–XVIII вв., оставлено ~1700). Существовало до прихода масаев в район; их экспансия совпадает с упадком Энгаруку. Археологический маркер вытеснения местного земледелия пасторализмом.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Sutton 1990; Sutton 1998",
+        "wikidata_qid": "Q1340076",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.92, -2.97]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Лоита-Хиллз (сакральный лес)",
+        "kind": "site",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Горный массив (~2150 м) в Кении, центр секции Loita. Сакральный лес Naimina Enkiyio — резиденция олойбонов, последняя «нетронутая» лесная зона масаев.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Spencer 1988; Galaty 1993",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.92, -1.60]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Кратер Нгоронгоро",
+        "kind": "site",
+        "date_start": 1700, "date_end": 2025,
+        "description": "Крупнейшая в мире сохранившаяся вулканическая кальдера (260 км²). Зона совместного использования — единственный крупный нац. парк, где масаи могут продолжать кочевать со скотом.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Homewood & Rodgers 1991",
+        "wikidata_qid": "Q272059",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.55, -3.18]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Маасай-Мара (заповедник)",
+        "kind": "site",
+        "date_start": 1961, "date_end": 2025,
+        "description": "Кенийский заповедник (1510 км²), создан в 1961 на масайских землях. Северное продолжение Серенгети — масаи имеют ограниченный доступ только к буферной зоне.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Galaty 1993",
+        "wikidata_qid": "Q156664",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.13, -1.49]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Амбосели",
+        "kind": "site",
+        "date_start": 1948, "date_end": 2025,
+        "description": "Заповедник у подножия Килиманджаро (392 км²), исторически — главное сухосезонное пастбище масаев Каджадо. Резкое ограничение доступа к талым источникам после 1948.",
+        "color": "#2c3e50", "radius": 5,
+        "source_short": "Western 1976; Galaty 1993",
+        "wikidata_qid": "Q813766",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [37.25, -2.65]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Нарок (Narok)",
+        "kind": "site",
+        "date_start": 1900, "date_end": 2025,
+        "description": "Административный центр одноимённого кенийского округа, главный «городской» центр масаев Кении.",
+        "color": "#2c3e50", "radius": 4,
+        "source_short": "Galaty 1993",
+        "wikidata_qid": "Q839920",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [35.87, -1.08]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Каджадо (Kajiado)",
+        "kind": "site",
+        "date_start": 1904, "date_end": 2025,
+        "description": "Административный центр Южного масайского резервата (с 1904), сегодня — округ Каджадо. Конечная точка переселения 1904–1911 из Лайкипии.",
+        "color": "#2c3e50", "radius": 4,
+        "source_short": "Sandford 1919; Hughes 2006",
+        "wikidata_qid": "Q855577",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [36.78, -1.85]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аруша (Arusha)",
+        "kind": "site",
+        "date_start": 1880, "date_end": 2025,
+        "description": "Танзанийский «ворота Маасайленда» — административный и торговый центр на границе с пастбищной зоной. Соседствуют масаи и родственные арушa.",
+        "color": "#2c3e50", "radius": 4,
+        "source_short": "Spear & Waller 1993",
+        "wikidata_qid": "Q207937",
+        "data_source": "academic"
+      },
+      "geometry": {"type": "Point", "coordinates": [36.69, -3.39]}
+    }
+  ]
+}
