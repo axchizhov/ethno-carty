@@ -2,14 +2,14 @@
 
 Собирает из уже скачанных архивов Natural Earth 10m (data/raw/natural_earth/,
 см. download_natural_earth) один файл `data/processed/search_places.geojson`:
-страны, города, физико-географические области (горы, плато, пустыни,
+страны, регионы 1-го уровня (провинции, области, штаты — admin-1), города,
+физико-географические области (горы, плато, пустыни,
 полуострова, острова…), моря/заливы/проливы, реки и озёра — с русскими
 названиями (`name_ru`), типом по-русски (`kind_ru`), страной-контекстом и
 упрощённой геометрией для подсветки.
 
 Это мгновенные подсказки «по мере ввода». Всё остальное (мелкие города,
-провинции вроде «Западная Суматра», адреса) ищется через OSM Nominatim по
-Enter — см. /geocode в server/app.py.
+районы, адреса) ищется через OSM Nominatim по Enter — см. /geocode в server/app.py.
 
 Использование:
     uv run python -m pipelines.build_search_index
@@ -31,13 +31,34 @@ RAW_DIR = ROOT / "data" / "raw" / "natural_earth"
 OUT_FILE = ROOT / "data" / "processed" / "search_places.geojson"
 
 # Упрощение геометрии (градусы) — только для подсветки, не для анализа.
-SIMPLIFY = {"country": 0.02, "region": 0.01, "marine": 0.02, "lake": 0.005, "river": 0.01}
+SIMPLIFY = {"country": 0.02, "admin1": 0.01, "region": 0.01, "marine": 0.02,
+            "lake": 0.005, "river": 0.01}
 COORD_DIGITS = 3
 
 COUNTRY_KIND = {
     "Sovereign country": "страна", "Country": "страна", "Sovereignty": "страна",
     "Dependency": "зависимая территория", "Lease": "арендованная территория",
     "Disputed": "спорная территория", "Indeterminate": "территория",
+}
+# Регионы 1-го уровня: для России и соседей — по местному `type` (Oblast → область),
+# иначе по `type_en` (первый вариант до «|»).
+ADMIN1_LOCAL_KIND = {
+    "Oblast": "область", "Voblast": "область", "Respublika": "республика", "Kray": "край",
+    "Avtonomnyy Okrug": "автономный округ", "Avtonomnaya Oblast": "автономная область",
+    "Gorod Federalnogo Znacheniya": "город федерального значения",
+}
+ADMIN1_KIND = {
+    "province": "провинция", "district": "округ", "region": "регион", "state": "штат",
+    "county": "графство / округ", "department": "департамент", "commune": "коммуна",
+    "municipality": "муниципалитет", "prefecture": "префектура",
+    "metropolitan department": "департамент", "statistical region": "статистический регион",
+    "governorate": "мухафаза", "parish": "округ (приход)", "unitary authority": "унитарная единица",
+    "autonomous community": "автономное сообщество", "canton": "кантон",
+    "metropolitan borough": "район метрополии", "city": "город", "republic": "республика",
+    "autonomous province": "автономная провинция", "territory": "территория",
+    "voivodeship": "воеводство", "emirate": "эмират", "union territory": "союзная территория",
+    "autonomous region": "автономный район", "federal district": "федеральный округ",
+    "capital district": "столичный округ", "dependency": "зависимая территория", "atoll": "атолл",
 }
 CITY_KIND = {
     "Admin-0 capital":        "столица",
@@ -188,6 +209,16 @@ def main() -> None:
                              None, r["scalerank"] - 3, r.geometry, SIMPLIFY["country"],
                              extra_names=[r["name_long"], r["admin"], r["formal_en"]],
                              wikidata=r.get("wikidataid")))
+
+    for i, r in _read("admin1").iterrows():
+        type_en = (_str(r["type_en"]) or "").split("|")[0].strip().lower()
+        kind = ADMIN1_LOCAL_KIND.get(_str(r["type"])) or ADMIN1_KIND.get(type_en, "регион")
+        country = _str(a3_to_ru.get(r["adm0_a3"])) or _str(r["admin"])
+        alt = [*(_str(r["name_alt"]) or "").split("|"),
+               r["name_local"], r["woe_name"], r["gn_name"]]
+        feats.append(_record(f"ne_admin1_{i}", kind, r["name"], r["name_ru"], r["name_en"],
+                             country, r["scalerank"], r.geometry, SIMPLIFY["admin1"],
+                             extra_names=alt, wikidata=r.get("wikidataid")))
 
     for i, r in _read("populated").iterrows():
         country = _str(a3_to_ru.get(r["adm0_a3"])) or _str(r["adm0name"])

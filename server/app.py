@@ -667,6 +667,7 @@ def elevation_profile(req: ElevationProfileRequest) -> JSONResponse:
 
 _PLACES: list[dict] | None = None
 _PLACES_BY_ID: dict[str, dict] = {}
+_PLACES_LOCK = threading.Lock()  # подсказки летят пачкой при наборе — грузим индекс один раз
 
 
 def _norm(s: str) -> str:
@@ -677,9 +678,12 @@ def _norm(s: str) -> str:
 
 
 def _load_places() -> list[dict]:
+    with _PLACES_LOCK:
+        return _PLACES if _PLACES is not None else _read_places()
+
+
+def _read_places() -> list[dict]:
     global _PLACES
-    if _PLACES is not None:
-        return _PLACES
     if not SEARCH_PLACES_FILE.exists():
         raise HTTPException(
             503, "Индекс поиска не собран (uv run python -m pipelines.build_search_index).")

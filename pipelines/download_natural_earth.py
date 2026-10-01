@@ -36,6 +36,9 @@ ARCHIVES = {
     "borders":        f"{NACISCDN}/cultural/ne_10m_admin_0_boundary_lines_land.zip",
     "countries":      f"{NACISCDN}/cultural/ne_10m_admin_0_countries.zip",
     "roads":          f"{NACISCDN}/cultural/ne_10m_roads.zip",
+    # Регионы 1-го уровня (провинции, области, штаты) — только для build_search_index,
+    # в geography.geojson не идут.
+    "admin1":         f"{NACISCDN}/cultural/ne_10m_admin_1_states_provinces.zip",
 }
 
 # Главные fields для каждой категории
