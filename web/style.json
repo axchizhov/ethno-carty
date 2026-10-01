@@ -215,7 +215,7 @@
       "source": "vectors",
       "source-layer": "geography",
       "filter": ["in", ["get", "geo_type"],
-        ["literal", ["mountain", "desert", "plateau", "lowland", "tundra", "peninsula", "marine"]]
+        ["literal", ["mountain", "desert", "plateau", "lowland", "tundra", "peninsula"]]
       ],
       "layout": {
         "text-field": ["get", "name"],
