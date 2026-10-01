@@ -3,6 +3,9 @@
 Endpoints:
 - GET /climatograph?lat=&lon=&era=  → 12 месяцев T (°C) и Pr (мм)
 - GET /eras                          → список эпох из catalog/eras.yaml
+- POST /elevation_profile             → высоты DEM в N точках (профиль линейки)
+- GET /places?q=                     → локальный поиск мест (Natural Earth)
+- GET /geocode?q=, /geocode/shape, /geocode/reverse → прокси OSM Nominatim
 - GET /pmtiles/{name}                → раздача PMTiles (с поддержкой Range)
 - GET /                              → web/index.html
 - GET /{path:path}                   → статика из web/
@@ -10,10 +13,18 @@ Endpoints:
 from __future__ import annotations
 
 import json
+import math
+import re
+import threading
+import time
+import unicodedata
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
+import httpx
 import numpy as np
+import rasterio
 import rioxarray  # noqa: F401
 import xarray as xr
 import yaml
@@ -21,6 +32,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from shapely.geometry import Point, shape  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +45,7 @@ BIOMES_FILE = ROOT / "data" / "processed" / "biomes.geojson"
 GEOGRAPHY_FILE = ROOT / "data" / "processed" / "geography.geojson"
 CHELSA_PALEO_DIR = ROOT / "data" / "processed" / "chelsa_trace21k"
 CRU_STD_DIR = ROOT / "data" / "processed" / "cru_std"
+SEARCH_PLACES_FILE = ROOT / "data" / "processed" / "search_places.geojson"
 ERAS_YAML = ROOT / "catalog" / "eras.yaml"
 CHRONOLOGIES_YAML = ROOT / "catalog" / "chronologies.yaml"
 
@@ -608,6 +621,252 @@ def elevation(
         "elevation_m": elev_v,
         "slope_deg": slope_v,
         "source": "GMTED2010 30 arc-sec (USGS)",
+    })
+
+
+class ElevationProfileRequest(BaseModel):
+    points: list[tuple[float, float]]  # [[lon, lat], ...] — уже по дуге большого круга
+
+
+_ELEV_DS: Any = None
+_ELEV_LOCK = threading.Lock()  # rasterio-датасет не потокобезопасен
+
+
+@app.post("/elevation_profile")
+def elevation_profile(req: ElevationProfileRequest) -> JSONResponse:
+    """Высоты GMTED2010 в точках профиля линейки. Точки готовит фронт
+    (равномерно по длине геодезической линии), сервер только сэмплирует растр.
+    Над морем GMTED даёт 0, за пределами покрытия (южнее 60° ю. ш.) — null.
+    """
+    global _ELEV_DS
+    if len(req.points) > 2000:
+        raise HTTPException(400, "не больше 2000 точек")
+    elev_tif = DEM_DIR / "elevation.tif"
+    if not elev_tif.exists():
+        raise HTTPException(503, "DEM ещё не подготовлен (запустите download_dem).")
+    pts = [(((lon + 180) % 360) - 180, lat) for lon, lat in req.points]
+    with _ELEV_LOCK:
+        if _ELEV_DS is None:
+            _ELEV_DS = rasterio.open(elev_tif)
+        ds = _ELEV_DS
+        b = ds.bounds
+        inside = [b.left <= x <= b.right and b.bottom <= y <= b.top for x, y in pts]
+        values = [int(v[0]) for v in ds.sample(
+            [p for p, ok in zip(pts, inside, strict=True) if ok])]
+    it = iter(values)
+    out = []
+    for ok in inside:
+        v = next(it) if ok else None
+        out.append(None if v is None or v == ds.nodata else v)
+    return JSONResponse({"elevation_m": out, "source": "GMTED2010 30 arc-sec (USGS)"})
+
+
+# ─── Поиск мест ─────────────────────────────────────────────────────────────
+# Два источника: локальный индекс Natural Earth (мгновенно, по мере ввода) и
+# OSM Nominatim (по Enter: провинции, мелкие города, всё остальное).
+
+_PLACES: list[dict] | None = None
+_PLACES_BY_ID: dict[str, dict] = {}
+
+
+def _norm(s: str) -> str:
+    """Нормализация для сравнения: регистр, ё→е, без диакритики и пунктуации."""
+    s = unicodedata.normalize("NFKD", s.lower().replace("ё", "е"))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"[\W_]+", " ", s).strip()
+
+
+def _load_places() -> list[dict]:
+    global _PLACES
+    if _PLACES is not None:
+        return _PLACES
+    if not SEARCH_PLACES_FILE.exists():
+        raise HTTPException(
+            503, "Индекс поиска не собран (uv run python -m pipelines.build_search_index).")
+    feats = json.loads(SEARCH_PLACES_FILE.read_text())["features"]
+    places = []
+    for f in feats:
+        p = f["properties"]
+        names = [p.get("name_ru"), p.get("name"), p.get("name_en"), *(p.get("alt_names") or [])]
+        weight = 10 - p.get("scalerank", 10) + (0.3 * math.log10(p["pop"]) if p.get("pop") else 0)
+        norms = sorted({_norm(n) for n in names if n})
+        places.append({"norms": norms, "weight": weight, "props": p})
+        _PLACES_BY_ID[p["id"]] = f
+    _PLACES = places
+    return places
+
+
+def _match_rank(q: str, norms: list[str]) -> int | None:
+    """0 — точное совпадение, 1 — начало названия, 2 — начало слова, 3 — подстрока."""
+    best = None
+    for n in norms:
+        if n == q:
+            return 0
+        if n.startswith(q):
+            r = 1
+        elif f" {q}" in f" {n}":
+            r = 2
+        elif len(q) >= 3 and q in n:
+            r = 3
+        else:
+            continue
+        best = r if best is None else min(best, r)
+    return best
+
+
+@app.get("/places")
+def places_search(q: str = Query(..., min_length=1), limit: int = Query(8, le=30)) -> JSONResponse:
+    """Подсказки по локальному индексу (страны, города, горы, моря, реки…)."""
+    nq = _norm(q)
+    if not nq:
+        return JSONResponse([])
+    hits = []
+    for e in _load_places():
+        r = _match_rank(nq, e["norms"])
+        if r is not None:
+            hits.append((r, -e["weight"], e["props"]))
+    hits.sort(key=lambda h: (h[0], h[1]))
+    return JSONResponse([{**p, "source": "ne"} for _, _, p in hits[:limit]])
+
+
+@app.get("/places/{pid}")
+def places_feature(pid: str) -> JSONResponse:
+    """Геометрия объекта из локального индекса — для подсветки на карте."""
+    _load_places()
+    f = _PLACES_BY_ID.get(pid)
+    if not f:
+        raise HTTPException(404)
+    return JSONResponse(f)
+
+
+NOMINATIM_URL = "https://nominatim.openstreetmap.org"
+# Политика Nominatim: осмысленный User-Agent, ≤ 1 запроса/сек, кэш, без автодополнения
+# (поэтому фронт ходит сюда только по Enter / явному действию).
+NOMINATIM_UA = "ethno-carty/0.1 (local historical research map)"
+_NOMINATIM_LOCK = threading.Lock()
+_NOMINATIM_LAST = 0.0
+_NOMINATIM_CACHE: OrderedDict[str, Any] = OrderedDict()
+
+# addresstype / type Nominatim → подпись по-русски
+OSM_KIND_RU = {
+    "country": "страна", "state": "регион / провинция", "region": "регион",
+    "province": "провинция", "county": "округ / район", "municipality": "муниципалитет",
+    "state_district": "округ", "district": "район", "borough": "район",
+    "city_district": "район города", "suburb": "район города", "quarter": "квартал",
+    "neighbourhood": "квартал", "city": "город", "town": "город", "village": "село",
+    "hamlet": "деревня", "isolated_dwelling": "хутор", "locality": "урочище",
+    "island": "остров", "islet": "островок", "archipelago": "архипелаг",
+    "peak": "вершина", "volcano": "вулкан", "mountain_range": "горный хребет",
+    "ridge": "хребет", "saddle": "перевал", "valley": "долина", "plateau": "плато",
+    "river": "река", "stream": "ручей", "canal": "канал", "lake": "озеро",
+    "water": "водоём", "reservoir": "водохранилище", "bay": "залив", "strait": "пролив",
+    "sea": "море", "ocean": "океан", "peninsula": "полуостров", "cape": "мыс",
+    "desert": "пустыня", "glacier": "ледник", "wetland": "болото", "wood": "лес",
+    "forest": "лес", "national_park": "нацпарк", "protected_area": "охраняемая территория",
+    "archaeological_site": "археологический памятник", "castle": "замок",
+    "fort": "крепость", "ruins": "руины", "monument": "памятник",
+    "road": "дорога", "aerodrome": "аэропорт", "building": "здание", "house": "дом",
+}
+
+
+def _nominatim(path: str, params: dict[str, Any]) -> Any:
+    global _NOMINATIM_LAST
+    params = {**params, "accept-language": "ru,en"}
+    key = path + "?" + "&".join(f"{k}={params[k]}" for k in sorted(params))
+    if key in _NOMINATIM_CACHE:
+        _NOMINATIM_CACHE.move_to_end(key)
+        return _NOMINATIM_CACHE[key]
+    with _NOMINATIM_LOCK:
+        wait = 1.1 - (time.monotonic() - _NOMINATIM_LAST)
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            r = httpx.get(f"{NOMINATIM_URL}{path}", params=params,
+                          headers={"User-Agent": NOMINATIM_UA}, timeout=20)
+        except httpx.HTTPError as e:
+            raise HTTPException(502, f"OSM Nominatim недоступен: {e}") from e
+        finally:
+            _NOMINATIM_LAST = time.monotonic()
+    if r.status_code != 200:
+        raise HTTPException(502, f"OSM Nominatim ответил {r.status_code}")
+    data = r.json()
+    _NOMINATIM_CACHE[key] = data
+    while len(_NOMINATIM_CACHE) > 500:
+        _NOMINATIM_CACHE.popitem(last=False)
+    return data
+
+
+def _osm_place(item: dict) -> dict:
+    """Нормализованный результат Nominatim (jsonv2 + addressdetails + extratags)."""
+    s, n, w, e = (float(x) for x in item["boundingbox"])
+    kind = item.get("addresstype") or item.get("type")
+    addr = item.get("address") or {}
+    extra = item.get("extratags") or {}
+    pop = extra.get("population")
+    return {
+        "source": "osm",
+        "id": f"osm_{item['osm_type'][0].upper()}{item['osm_id']}",
+        "osm_type": item["osm_type"][0].upper(),
+        "osm_id": item["osm_id"],
+        "name": item.get("name") or item["display_name"].split(",")[0],
+        "display_name": item["display_name"],
+        "kind_ru": OSM_KIND_RU.get(kind) or OSM_KIND_RU.get(item.get("type")) or kind,
+        "context": addr.get("country"),
+        "lat": float(item["lat"]),
+        "lon": float(item["lon"]),
+        "bbox": [w, s, e, n],
+        "pop": int(pop) if pop and str(pop).isdigit() else None,
+        "wikipedia": extra.get("wikipedia"),
+        "wikidata": extra.get("wikidata"),
+    }
+
+
+@app.get("/geocode")
+def geocode(q: str = Query(..., min_length=2)) -> JSONResponse:
+    """Поиск по всему миру через OSM Nominatim: города, провинции, природные объекты."""
+    data = _nominatim("/search", {"q": q, "format": "jsonv2", "limit": 10,
+                                  "addressdetails": 1, "extratags": 1})
+    return JSONResponse([_osm_place(it) for it in data])
+
+
+@app.get("/geocode/shape")
+def geocode_shape(
+    osm_type: str = Query(..., pattern="^[NWR]$"),
+    osm_id: int = Query(...),
+    tol: float = Query(0.005, ge=0, le=0.5),
+) -> JSONResponse:
+    """Контур объекта OSM (граница провинции, русло реки) — для подсветки."""
+    data = _nominatim("/lookup", {"osm_ids": f"{osm_type}{osm_id}", "format": "geojson",
+                                  "polygon_geojson": 1, "polygon_threshold": tol})
+    feats = data.get("features") or []
+    if not feats:
+        raise HTTPException(404)
+    return JSONResponse({"type": "Feature", "properties": {}, "geometry": feats[0]["geometry"]})
+
+
+@app.get("/geocode/reverse")
+def geocode_reverse(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+) -> JSONResponse:
+    """«Что здесь сейчас?» — современная адм. принадлежность точки (OSM Nominatim)."""
+    data = _nominatim("/reverse", {"lat": round(lat, 5), "lon": round(lon, 5), "format": "jsonv2",
+                                   "zoom": 10, "addressdetails": 1})
+    if "error" in data:
+        return JSONResponse({"lat": lat, "lon": lon, "hierarchy": [], "display_name": None})
+    addr = data.get("address") or {}
+    # От крупного к мелкому; берём только административные уровни.
+    levels = ["country", "region", "state", "province", "state_district", "county",
+              "municipality", "city", "town", "village", "hamlet"]
+    hierarchy = []
+    for lvl in levels:
+        v = addr.get(lvl)
+        if v and v not in [h["name"] for h in hierarchy]:
+            hierarchy.append({"level": OSM_KIND_RU.get(lvl, lvl), "name": v})
+    return JSONResponse({
+        "lat": lat, "lon": lon,
+        "display_name": data.get("display_name"),
+        "hierarchy": hierarchy,
     })
 
 

@@ -44,6 +44,7 @@ uv run python -m pipelines.build_soils_pmtiles
 uv run python -m pipelines.build_hyde_pmtiles
 uv run python -m pipelines.build_koppen
 uv run python -m pipelines.build_pmtiles_vectors
+uv run python -m pipelines.build_search_index      # индекс поиска мест из NE (секунды)
 
 # Только перебилд PMTiles после правки catalog/* (быстро):
 uv run python -m pipelines.build_pmtiles_vectors
@@ -88,7 +89,10 @@ Toggle «синхронизировать с эпохой» (по умолчан
 
 **Климатограф**: единственный «живой» серверный endpoint `/climatograph?lat=&lon=&era=` читает 12 NetCDF/COG в точке через rioxarray и возвращает массивы T/Pr.
 
-**FastAPI** делает минимум: `/chronologies`, `/eras` (legacy), `/climatograph`, раздача PMTiles с HTTP Range, статика `web/`.
+**FastAPI** делает минимум: `/chronologies`, `/eras` (legacy), `/climatograph`, точечные выборки растров, раздача PMTiles с HTTP Range, статика `web/`. Плюс два инструмента навигации:
+
+- **Поиск мест** — `GET /places?q=` (локальный индекс `data/processed/search_places.geojson` из `build_search_index`, мгновенные подсказки по мере ввода) и `GET /places/{id}` (геометрия для подсветки); `GET /geocode?q=`, `/geocode/shape`, `/geocode/reverse` — прокси OSM Nominatim (по Enter / явному действию; провинции, любые пункты, «что здесь сейчас»). Индекс грузится в память при первом запросе — после пересборки нужен рестарт сервера.
+- **Линейка** (`web/app.js` § 12) — дуга большого круга считается на фронте; `POST /elevation_profile {points}` только сэмплирует GMTED2010 в готовых точках. В режиме линейки DOM-click/dblclick перехватываются в capture-фазе на `#map`, поэтому обработчики слоёв (попапы, климатограф) защищать не нужно.
 
 **Глобальный bbox** = `pipelines/bbox.py` `BBOX(-180, -60, 180, 85)`. Все pipeline'ы импортируют его. Перенос на другой охват — изменение одной константы + ререн всех pipeline'ов.
 
@@ -108,6 +112,7 @@ Toggle «синхронизировать с эпохой» (по умолчан
 - **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/maritime/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
 - **bbox в pipeline'ах** — всегда брать из `pipelines.bbox.BBOX`, не хардкодить координаты в скриптах.
 - **Лимиты внешних API**: Wikidata SPARQL делит bbox на 2D-сетку 18×4 (lon×lat) с 1.5 сек паузой; OSM Overpass — 2D-сетка 20°×36° с fallback на 3 зеркала. Не уменьшать паузы.
+- **OSM Nominatim** — только через серверный прокси (`_nominatim` в `server/app.py`: лок ≥ 1,1 с между запросами, кэш, User-Agent проекта). Политика запрещает автодополнение — фронт не должен ходить в `/geocode` на каждое нажатие клавиши, только по Enter / клику.
 
 ## Sketch sandbox (быстрые исследовательские overlay'и)
 

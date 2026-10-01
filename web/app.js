@@ -1072,10 +1072,28 @@ chronologySelect.addEventListener('change', () => {
 // Клавиатурные шорткаты:
 //   ←/→ — эпохи
 //   ↑/↓ — климатическая переменная в чипах (только когда bgLayer='climate')
-//   Esc — сброс выбора и попапов
+//   Esc — сброс выбора и попапов (в режиме линейки — выключить линейку)
+//   Backspace / Delete — в режиме линейки удалить последнюю точку
+//   / — фокус в строку поиска места
 document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+
+  if (measure.active && e.key === 'Escape') {
+    stopMeasure();
+    e.preventDefault();
+    return;
+  }
+  if (measure.active && (e.key === 'Backspace' || e.key === 'Delete')) {
+    if (measure.points.length) removeMeasurePoint(measure.points.length - 1);
+    e.preventDefault();
+    return;
+  }
+  if (e.key === '/') {
+    psInput.focus();
+    e.preventDefault();
+    return;
+  }
 
   if (e.key === 'Escape') {
     closeGeoInfo();
@@ -3039,3 +3057,898 @@ async function toggleSketch(file, sid, color, on) {
     });
   }
 }
+
+// ─── 12. Линейка: расстояние по дуге большого круга, дни пути, профиль высот ───
+// Карта в Меркаторе: прямая на экране ≠ кратчайший путь, поэтому и длина, и сама
+// линия считаются по дуге большого круга (сфера R = 6371 км, погрешность ≤ 0,5 %).
+// Пока линейка включена, клики по карте ставят точки: DOM-click перехватывается
+// в capture-фазе на контейнере карты, поэтому попапы слоёв и климатограф
+// (двойной клик) не срабатывают — без правок в их обработчиках.
+
+const EARTH_R_KM = 6371.0088;
+// Ориентиры суточного перехода; поле «км/сут» в панели можно править.
+// climb — добавлять ли поправку на подъёмы по профилю высот.
+const TRAVEL_MODES = [
+  { id: 'foot',    label: 'Пешком',                kmPerDay: 25,  climb: true },
+  { id: 'cart',    label: 'Повозки на волах',      kmPerDay: 15,  climb: true },
+  { id: 'caravan', label: 'Вьючный караван',       kmPerDay: 30,  climb: true },
+  { id: 'rider',   label: 'Всадник',               kmPerDay: 50,  climb: true },
+  { id: 'courier', label: 'Гонец со сменой коней', kmPerDay: 150, climb: false },
+  { id: 'ship',    label: 'Парусное судно',        kmPerDay: 120, climb: false },
+];
+// Правило Нейсмита: +1 ч на 600 м подъёма при 5 км/ч ≈ +8,3 км ровного пути на 1000 м.
+const NAISMITH_KM_PER_M = 5 / 600;
+const EMPTY_FC = { type: 'FeatureCollection', features: [] };
+
+const measure = {
+  active: false,
+  points: [],      // [[lon, lat], ...] — вершины в порядке кликов
+  markers: [],     // maplibregl.Marker на каждую вершину (перетаскиваемые)
+  modeId: 'foot',
+  kmPerDay: 25,
+  profile: null,   // { dist: [км], elev: [м|null], coords: [[lon, lat]], vertexKm: [км] }
+  profileSeq: 0,   // отбрасывает устаревшие ответы /elevation_profile
+  chart: null,
+};
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const _rad = d => d * Math.PI / 180;
+const _deg = r => r * 180 / Math.PI;
+
+function gcDistanceKm([lon1, lat1], [lon2, lat2]) {
+  const dLat = _rad(lat2 - lat1), dLon = _rad(lon2 - lon1);
+  const h = Math.sin(dLat / 2) ** 2 +
+            Math.cos(_rad(lat1)) * Math.cos(_rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_R_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Точка на дуге большого круга между a и b, f ∈ [0, 1].
+function gcInterpolate(a, b, f) {
+  const d = gcDistanceKm(a, b) / EARTH_R_KM;
+  if (Math.sin(d) < 1e-9) return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const [lon1, lat1, lon2, lat2] = [a[0], a[1], b[0], b[1]].map(_rad);
+  const A = Math.sin((1 - f) * d) / Math.sin(d);
+  const B = Math.sin(f * d) / Math.sin(d);
+  const x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
+  const y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
+  const z = A * Math.sin(lat1) + B * Math.sin(lat2);
+  return [_deg(Math.atan2(y, x)), _deg(Math.atan2(z, Math.hypot(x, y)))];
+}
+
+// Соседние долготы отличаются < 180° — линия через антимеридиан не «перечёркивает» карту.
+function unwrapLons(coords) {
+  const out = [coords[0].slice()];
+  for (let i = 1; i < coords.length; i++) {
+    let lon = coords[i][0];
+    const prev = out[i - 1][0];
+    while (lon - prev > 180) lon -= 360;
+    while (lon - prev < -180) lon += 360;
+    out.push([lon, coords[i][1]]);
+  }
+  return out;
+}
+
+function densifyPath(points) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const n = Math.min(256, Math.max(1, Math.ceil(gcDistanceKm(points[i - 1], points[i]) / 20)));
+    for (let k = 1; k <= n; k++) out.push(gcInterpolate(points[i - 1], points[i], k / n));
+  }
+  return unwrapLons(out);
+}
+
+// Отрезки ломаной: from — накопленное расстояние до начала отрезка.
+function measureSegments() {
+  const segs = [];
+  let total = 0;
+  for (let i = 1; i < measure.points.length; i++) {
+    const km = gcDistanceKm(measure.points[i - 1], measure.points[i]);
+    segs.push({ from: total, km });
+    total += km;
+  }
+  return { segs, total };
+}
+
+function pointAtKm(s, segs) {
+  let i = segs.findIndex(sg => s <= sg.from + sg.km);
+  if (i < 0) i = segs.length - 1;
+  const sg = segs[i];
+  return gcInterpolate(measure.points[i], measure.points[i + 1], sg.km ? (s - sg.from) / sg.km : 0);
+}
+
+function fmtKm(km) {
+  if (km < 1) return `${Math.round(km * 1000)} м`;
+  if (km < 100) return `${km.toFixed(1).replace('.', ',')} км`;
+  return `${Math.round(km).toLocaleString('ru-RU')} км`;
+}
+
+function fmtDays(d) {
+  if (d < 1) return 'меньше дня';
+  if (d < 10) return `${d.toFixed(1).replace('.', ',')} дн.`;
+  return `${Math.round(d).toLocaleString('ru-RU')} дн.`;
+}
+
+function fmtLatLon([lon, lat], digits = 4) {
+  return `${Math.abs(lat).toFixed(digits)}° ${lat >= 0 ? 'N' : 'S'}, ` +
+         `${Math.abs(lon).toFixed(digits)}° ${lon >= 0 ? 'E' : 'W'}`;
+}
+
+function ensureMeasureLayers() {
+  if (map.getSource('measure-line')) {
+    // Поднимаем над слоями, добавленными позже (эскизы и т. п.).
+    for (const lid of ['measure-line-casing', 'measure-line', 'measure-hover']) map.moveLayer(lid);
+    return;
+  }
+  map.addSource('measure-line', { type: 'geojson', data: EMPTY_FC });
+  map.addSource('measure-hover', { type: 'geojson', data: EMPTY_FC });
+  map.addLayer({
+    id: 'measure-line-casing', type: 'line', source: 'measure-line',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#1a1a1a', 'line-width': 5, 'line-opacity': 0.55 },
+  });
+  map.addLayer({
+    id: 'measure-line', type: 'line', source: 'measure-line',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#f6c14b', 'line-width': 2.5, 'line-dasharray': [3, 2] },
+  });
+  map.addLayer({
+    id: 'measure-hover', type: 'circle', source: 'measure-hover',
+    paint: {
+      'circle-radius': 6, 'circle-color': '#f6c14b',
+      'circle-stroke-color': '#1a1a1a', 'circle-stroke-width': 2,
+    },
+  });
+}
+
+function setMeasureHover(ll) {
+  const src = map.getSource('measure-hover');
+  if (!src) return;
+  src.setData(ll ? { type: 'FeatureCollection', features: [{
+    type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: ll },
+  }] } : EMPTY_FC);
+}
+
+function makeVertexMarker(ll) {
+  const el = document.createElement('div');
+  el.className = 'measure-vertex';
+  el.innerHTML = '<span class="measure-label"></span>';
+  const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(ll).addTo(map);
+  m.on('drag', () => {
+    const i = measure.markers.indexOf(m);
+    const p = m.getLngLat().wrap();
+    measure.points[i] = [p.lng, p.lat];
+    renderMeasure({ profile: false });
+  });
+  m.on('dragend', () => renderMeasure());
+  return m;
+}
+
+function addMeasurePoint(ll) {
+  measure.points.push(ll);
+  measure.markers.push(makeVertexMarker(ll));
+  renderMeasure();
+}
+
+function removeMeasurePoint(i) {
+  measure.markers[i].remove();
+  measure.markers.splice(i, 1);
+  measure.points.splice(i, 1);
+  renderMeasure();
+}
+
+function renderMeasure({ profile = true } = {}) {
+  ensureMeasureLayers();
+  const pts = measure.points;
+  map.getSource('measure-line').setData(pts.length >= 2 ? {
+    type: 'FeatureCollection', features: [{
+      type: 'Feature', properties: {},
+      geometry: { type: 'LineString', coordinates: densifyPath(pts) },
+    }],
+  } : EMPTY_FC);
+  // У каждой вершины — накопленное расстояние; у последней — итог (жирным).
+  const { segs } = measureSegments();
+  measure.markers.forEach((m, i) => {
+    const el = m.getElement();
+    el.classList.toggle('is-last', i > 0 && i === pts.length - 1);
+    el.querySelector('.measure-label').textContent = i ? fmtKm(segs[i - 1].from + segs[i - 1].km) : '';
+  });
+  if (profile) {
+    measure.profile = null;
+    scheduleProfile();
+  }
+  updateMeasurePanel();
+}
+
+let _profileTimer = null;
+function scheduleProfile() {
+  clearTimeout(_profileTimer);
+  _profileTimer = setTimeout(fetchProfile, 250);
+}
+
+async function fetchProfile() {
+  const seq = ++measure.profileSeq;
+  const { segs, total } = measureSegments();
+  if (!total) {
+    drawProfile();
+    return;
+  }
+  // ~1 точка на км (разрешение DEM ~1 км), но не меньше 100 и не больше 1000.
+  const n = Math.max(100, Math.min(1000, Math.round(total)));
+  const dist = [], coords = [];
+  for (let k = 0; k <= n; k++) {
+    dist.push(total * k / n);
+    coords.push(pointAtKm(total * k / n, segs));
+  }
+  setProfileStatus('загружаю профиль высот…');
+  try {
+    const r = await fetch('/elevation_profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points: coords }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `сервер ответил ${r.status}`);
+    const data = await r.json();
+    if (seq !== measure.profileSeq) return;
+    measure.profile = {
+      dist, coords, elev: data.elevation_m,
+      vertexKm: segs.slice(0, -1).map(sg => sg.from + sg.km),
+    };
+  } catch (err) {
+    if (seq !== measure.profileSeq) return;
+    setProfileStatus(`профиль недоступен: ${err.message}`);
+    return;
+  }
+  drawProfile();
+  updateMeasurePanel();
+}
+
+// Набор/сброс высоты с гистерезисом: перепады меньше порога — шум DEM, не считаем
+// (иначе на равнине 1-метровые колебания складываются в километры «подъёма»).
+const ASCENT_THRESHOLD_M = 20;
+
+function profileStats(elev) {
+  let up = 0, down = 0, min = Infinity, max = -Infinity, ref = null;
+  for (const v of elev) {
+    if (v == null) { ref = null; continue; }
+    if (ref == null) ref = v;
+    else if (Math.abs(v - ref) >= ASCENT_THRESHOLD_M) {
+      if (v > ref) up += v - ref; else down += ref - v;
+      ref = v;
+    }
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  return { up, down, min, max };
+}
+
+function setProfileStatus(text) {
+  document.getElementById('mp-profile-stats').textContent = text;
+}
+
+// Вертикальные пунктиры на графике в местах промежуточных вершин.
+const profileVertexLines = {
+  id: 'profileVertexLines',
+  afterDatasetsDraw(chart) {
+    const kms = measure.profile?.vertexKm || [];
+    const { ctx, chartArea: a, scales: { x } } = chart;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(246,193,75,0.55)';
+    ctx.setLineDash([3, 3]);
+    for (const km of kms) {
+      const px = x.getPixelForValue(km);
+      ctx.beginPath();
+      ctx.moveTo(px, a.top);
+      ctx.lineTo(px, a.bottom);
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+};
+
+function drawProfile() {
+  const wrap = document.getElementById('mp-chart-wrap');
+  const pr = measure.profile;
+  wrap.style.display = pr ? '' : 'none';
+  if (!pr) {
+    setProfileStatus('');
+    return;
+  }
+  const data = pr.dist.map((d, i) => ({ x: d, y: pr.elev[i] }));
+  const st = profileStats(pr.elev);
+  const step = pr.dist[1] - pr.dist[0];
+  setProfileStatus(Number.isFinite(st.max)
+    ? `↑ ${Math.round(st.up).toLocaleString('ru-RU')} м  ↓ ${Math.round(st.down).toLocaleString('ru-RU')} м · ` +
+      `${Math.round(st.min).toLocaleString('ru-RU')}…${Math.round(st.max).toLocaleString('ru-RU')} м · ` +
+      `шаг ≈ ${fmtKm(step)} (GMTED2010, море = 0)`
+    : 'нет данных о высотах (вне покрытия DEM)');
+  if (measure.chart) {
+    measure.chart.data.datasets[0].data = data;
+    measure.chart.options.scales.x.max = pr.dist[pr.dist.length - 1];
+    measure.chart.update('none');
+    return;
+  }
+  const canvas = document.getElementById('mp-profile');
+  measure.chart = new Chart(canvas, {
+    type: 'line',
+    data: { datasets: [{
+      data,
+      parsing: false,
+      borderColor: '#d9b26b',
+      backgroundColor: 'rgba(217,178,107,0.22)',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: 'start',
+      spanGaps: false,
+    }] },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: {
+          type: 'linear', min: 0, max: pr.dist[pr.dist.length - 1],
+          ticks: { color: '#999', font: { size: 10 }, maxTicksLimit: 8, callback: v => fmtKm(v) },
+          grid: { color: '#2e2e2e' },
+        },
+        y: {
+          ticks: { color: '#999', font: { size: 10 }, maxTicksLimit: 5, callback: v => `${v} м` },
+          grid: { color: '#2e2e2e' },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          displayColors: false,
+          callbacks: {
+            title: items => fmtKm(items[0].parsed.x),
+            label: item => item.parsed.y == null ? 'нет данных' : `${Math.round(item.parsed.y)} м`,
+          },
+        },
+      },
+      // Наведение на график → точка на карте.
+      onHover: (evt, active) => {
+        const pr2 = measure.profile;
+        setMeasureHover(pr2 && active.length ? pr2.coords[active[0].index] : null);
+      },
+    },
+    plugins: [profileVertexLines],
+  });
+  canvas.addEventListener('mouseleave', () => setMeasureHover(null));
+}
+
+function updateMeasurePanel() {
+  const panel = document.getElementById('measure-panel');
+  panel.hidden = !measure.active;
+  if (!measure.active) return;
+  const { segs, total } = measureSegments();
+  const n = measure.points.length;
+  document.getElementById('mp-total').textContent = n >= 2 ? fmtKm(total) : '';
+  document.getElementById('mp-summary').textContent = n === 0
+    ? 'Кликните по карте — первая точка маршрута.'
+    : n === 1
+      ? 'Кликните ещё раз — вторая точка.'
+      : `${segs.length} ${segs.length === 1 ? 'отрезок' : segs.length < 5 ? 'отрезка' : 'отрезков'} по дуге большого круга`;
+  document.getElementById('mp-travel').style.display = n >= 2 ? '' : 'none';
+  if (n < 2) {
+    document.getElementById('mp-chart-wrap').style.display = 'none';
+    setProfileStatus('');
+    return;
+  }
+  const mode = TRAVEL_MODES.find(m => m.id === measure.modeId);
+  let days = `≈ ${fmtDays(total / measure.kmPerDay)}`;
+  const st = mode.climb && measure.profile ? profileStats(measure.profile.elev) : null;
+  if (st && st.up > 0) {
+    days += ` · с подъёмами ≈ ${fmtDays((total + st.up * NAISMITH_KM_PER_M) / measure.kmPerDay)}`;
+  }
+  document.getElementById('mp-days').textContent = days;
+}
+
+function startMeasure(from) {
+  if (!measure.active) {
+    measure.active = true;
+    map.getContainer().classList.add('measuring');
+    document.querySelector('.measure-btn')?.classList.add('active');
+    map.doubleClickZoom.disable();
+  }
+  if (from) addMeasurePoint(from);
+  else renderMeasure();
+}
+
+function clearMeasure() {
+  measure.markers.forEach(m => m.remove());
+  measure.markers = [];
+  measure.points = [];
+  setMeasureHover(null);
+  renderMeasure();
+}
+
+function stopMeasure() {
+  clearMeasure();
+  measure.active = false;
+  measure.profileSeq++;
+  map.getContainer().classList.remove('measuring');
+  document.querySelector('.measure-btn')?.classList.remove('active');
+  map.doubleClickZoom.enable();
+  updateMeasurePanel();
+}
+
+class MeasureControl {
+  onAdd() {
+    this._container = document.createElement('div');
+    this._container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'measure-btn';
+    btn.title = 'Линейка: измерить расстояние (правый клик по карте — «измерить отсюда»)';
+    btn.innerHTML = '<span class="maplibregl-ctrl-icon" aria-hidden="true"></span>';
+    btn.addEventListener('click', () => (measure.active ? stopMeasure() : startMeasure()));
+    this._container.appendChild(btn);
+    return this._container;
+  }
+  onRemove() {
+    this._container.remove();
+  }
+}
+map.addControl(new MeasureControl(), 'top-right');
+
+// Перехват кликов в режиме линейки (capture-фаза — раньше обработчиков MapLibre).
+{
+  const mapEl = map.getContainer();
+  let downAt = null;
+  mapEl.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; }, true);
+  mapEl.addEventListener('click', (e) => {
+    if (!measure.active || !map.getCanvasContainer().contains(e.target)) return;
+    e.stopPropagation();
+    // Сдвиг между нажатием и отпусканием — это перетаскивание карты или вершины.
+    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 3) return;
+    const vertexEl = e.target.closest('.measure-vertex');
+    if (vertexEl) {
+      const i = measure.markers.findIndex(m => m.getElement() === vertexEl);
+      if (i >= 0) removeMeasurePoint(i);
+      return;
+    }
+    const rect = mapEl.getBoundingClientRect();
+    const p = map.unproject([e.clientX - rect.left, e.clientY - rect.top]).wrap();
+    addMeasurePoint([p.lng, p.lat]);
+  }, true);
+  mapEl.addEventListener('dblclick', (e) => {
+    if (measure.active && map.getCanvasContainer().contains(e.target)) e.stopPropagation();
+  }, true);
+}
+
+{
+  const modeSel = document.getElementById('mp-mode');
+  const speed = document.getElementById('mp-speed');
+  modeSel.innerHTML = TRAVEL_MODES.map(m =>
+    `<option value="${m.id}">${m.label} — ${m.kmPerDay} км/сут</option>`).join('');
+  modeSel.value = measure.modeId;
+  speed.value = measure.kmPerDay;
+  modeSel.addEventListener('change', () => {
+    measure.modeId = modeSel.value;
+    measure.kmPerDay = TRAVEL_MODES.find(m => m.id === modeSel.value).kmPerDay;
+    speed.value = measure.kmPerDay;
+    updateMeasurePanel();
+  });
+  speed.addEventListener('input', () => {
+    const v = Number(speed.value);
+    if (v > 0) {
+      measure.kmPerDay = v;
+      updateMeasurePanel();
+    }
+  });
+  document.getElementById('mp-clear').addEventListener('click', clearMeasure);
+  document.getElementById('mp-close').addEventListener('click', stopMeasure);
+}
+
+// Правый клик по карте — как в Google Maps: координаты, линейка, «что здесь сейчас».
+const mapMenu = document.getElementById('map-menu');
+function hideMapMenu() {
+  mapMenu.hidden = true;
+}
+map.on('contextmenu', (e) => {
+  const { lng, lat } = e.lngLat.wrap();
+  mapMenu.dataset.ll = JSON.stringify([lng, lat]);
+  mapMenu.innerHTML = `
+    <div class="mm-item" data-act="copy" title="Скопировать координаты">📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+    <div class="mm-item" data-act="measure">📏 Измерить расстояние отсюда</div>
+    <div class="mm-item" data-act="here">🧭 Что здесь сейчас?</div>`;
+  mapMenu.style.left = `${e.originalEvent.clientX}px`;
+  mapMenu.style.top = `${e.originalEvent.clientY}px`;
+  mapMenu.hidden = false;
+});
+mapMenu.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  const ll = JSON.parse(mapMenu.dataset.ll);
+  hideMapMenu();
+  if (act === 'copy') navigator.clipboard?.writeText(`${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`);
+  if (act === 'measure') {
+    clearMeasure();
+    startMeasure(ll);
+  }
+  if (act === 'here') showWhatIsHere(ll);
+});
+map.on('movestart', hideMapMenu);
+document.addEventListener('mousedown', (e) => {
+  if (!mapMenu.hidden && !mapMenu.contains(e.target)) hideMapMenu();
+});
+
+// ─── 13. Поиск места: привязка к современным ориентирам ───
+// По мере ввода — локальный индекс Natural Earth (/places: страны, города, горы,
+// моря, реки — мгновенно). По Enter — OSM Nominatim через сервер (/geocode:
+// провинции, районы, любые населённые пункты). Политика Nominatim запрещает
+// автодополнение, поэтому в OSM ходим только по явному действию.
+
+const psBox = document.getElementById('place-search');
+const psInput = document.getElementById('ps-input');
+const psResults = document.getElementById('ps-results');
+const placeCard = document.getElementById('place-card');
+const search = {
+  query: '',
+  local: [],
+  osm: null, osmQuery: null, osmLoading: false, osmError: null,
+  items: [],       // выбираемые строки выпадашки (для ↑↓ / Enter)
+  active: -1,
+  pin: null,
+};
+
+function kindIcon(kind = '') {
+  if (/река|ручей|канал|эстуарий/.test(kind)) return '〰';
+  if (/озеро|море|залив|пролив|океан|водохр|водоём|лагуна|фьорд|акватория|риф/.test(kind)) return '🌊';
+  if (/горы|хребет|вершина|вулкан|плато|нагорье|перевал|предгорья|ущелье/.test(kind)) return '⛰';
+  if (/остров|архипелаг/.test(kind)) return '🏝';
+  if (/пустыня/.test(kind)) return '🏜';
+  if (/страна|территория/.test(kind)) return '🏳';
+  if (/регион|провинция|округ|район|муниципалитет|квартал/.test(kind)) return '▦';
+  if (/город|столица|центр региона|село|деревня|хутор|населённый/.test(kind)) return '●';
+  return '📍';
+}
+
+// Координаты в строке поиска: «55.75, 37.62», «-6.2 106.8», «55°45′N 37°37′E», «55,75 37,62».
+function parseCoords(s) {
+  const t = s.trim().replace(/(\d),(\d)/g, '$1.$2');
+  const comp = String.raw`(-?\d+(?:\.\d+)?)\s*°?\s*(?:(\d+(?:\.\d+)?)\s*['′’]\s*)?` +
+               String.raw`(?:(\d+(?:\.\d+)?)\s*(?:"|″|''|′′)\s*)?([NSEWСЮВЗ])?`;
+  const m = t.match(new RegExp(`^${comp}\\s*[,;\\s]\\s*${comp}$`, 'i'));
+  if (!m) return null;
+  const val = (d, mi, se, hemi) => {
+    let v = Math.abs(+d) + (+mi || 0) / 60 + (+se || 0) / 3600;
+    if (d.startsWith('-') || /[SWЮЗ]/i.test(hemi || '')) v = -v;
+    return v;
+  };
+  let a = val(m[1], m[2], m[3], m[4]);
+  let b = val(m[5], m[6], m[7], m[8]);
+  // По умолчанию «широта, долгота»; если у первого числа полушарие E/W — наоборот.
+  if (/[EWВЗ]/i.test(m[4] || '') || /[NSСЮ]/i.test(m[8] || '')) [a, b] = [b, a];
+  if (Math.abs(a) > 90 || Math.abs(b) > 180) return null;
+  return [b, a];
+}
+
+function placeRowHtml(p) {
+  const title = p.name_ru || p.name;
+  const alt = p.name_ru && p.name && p.name !== p.name_ru ? p.name : '';
+  const ctx = p.source === 'osm' ? p.display_name.split(', ').slice(1).join(', ') : p.context;
+  return `<span class="ps-ic">${kindIcon(p.kind_ru)}</span><div>
+    <b>${escHtml(title)}</b>${alt ? ` <span class="ps-alt">${escHtml(alt)}</span>` : ''}
+    <div class="ps-sub">${escHtml([p.kind_ru, ctx].filter(Boolean).join(' · '))}</div></div>`;
+}
+
+function renderSearchResults() {
+  const q = search.query;
+  const items = [];
+  const rows = [];
+  const add = (item, html) => {
+    rows.push(`<div class="ps-item${items.length === search.active ? ' active' : ''}" data-idx="${items.length}">${html}</div>`);
+    items.push(item);
+  };
+  const coords = parseCoords(q);
+  if (coords) {
+    add({ type: 'coords', coords },
+      `<span class="ps-ic">📍</span><div><b>${fmtLatLon(coords)}</b><div class="ps-sub">перейти к координатам</div></div>`);
+  }
+  if (search.local.length) {
+    rows.push('<div class="ps-group">Карта · Natural Earth</div>');
+    search.local.forEach(p => add({ type: 'place', place: p }, placeRowHtml(p)));
+  }
+  if (!coords && q.length >= 2) {
+    rows.push('<div class="ps-group">Весь мир · OpenStreetMap</div>');
+    if (search.osmQuery === q && search.osmLoading) {
+      rows.push('<div class="ps-note">Ищу в OpenStreetMap…</div>');
+    } else if (search.osmQuery === q && search.osmError) {
+      rows.push(`<div class="ps-note ps-err">${escHtml(search.osmError)}</div>`);
+    } else if (search.osmQuery === q && search.osm) {
+      if (!search.osm.length) rows.push('<div class="ps-note">Ничего не найдено</div>');
+      search.osm.forEach(p => add({ type: 'place', place: p }, placeRowHtml(p)));
+    } else {
+      add({ type: 'osm' }, `<span class="ps-ic">🌍</span><div>Искать «${escHtml(q)}» в OpenStreetMap
+        <span class="ps-kbd">Enter</span><div class="ps-sub">провинции, районы, любые населённые пункты</div></div>`);
+    }
+  }
+  search.items = items;
+  psResults.innerHTML = rows.join('');
+  psResults.hidden = !rows.length;
+}
+
+function hideSearchResults() {
+  psResults.hidden = true;
+  search.active = -1;
+}
+
+let _psTimer = null;
+async function fetchLocalPlaces() {
+  const q = search.query;
+  let data = [];
+  if (q.length >= 2 && !parseCoords(q)) {
+    try {
+      const r = await fetch(`/places?q=${encodeURIComponent(q)}&limit=6`);
+      if (r.ok) data = await r.json();
+    } catch {}
+  }
+  if (q !== search.query) return;
+  search.local = data;
+  renderSearchResults();
+}
+
+async function geocodeOsm(q) {
+  const r = await fetch(`/geocode?q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `сервер ответил ${r.status}`);
+  return r.json();
+}
+
+async function searchOsm() {
+  const q = search.query;
+  if (q.length < 2) return;
+  Object.assign(search, { osmQuery: q, osmLoading: true, osmError: null, osm: null, active: -1 });
+  renderSearchResults();
+  try {
+    const data = await geocodeOsm(q);
+    if (search.osmQuery === q) search.osm = data;
+  } catch (err) {
+    if (search.osmQuery === q) search.osmError = `OSM недоступен: ${err.message}`;
+  } finally {
+    if (search.osmQuery === q) search.osmLoading = false;
+  }
+  if (q === search.query) {
+    renderSearchResults();
+    // Курсор на первый результат OSM — следующий Enter сразу его покажет.
+    search.active = search.items.findIndex(it => it.place?.source === 'osm');
+    renderSearchResults();
+  }
+}
+
+function chooseSearchItem(it) {
+  if (it.type === 'osm') {
+    searchOsm();
+    return;
+  }
+  hideSearchResults();
+  psInput.blur();
+  if (it.type === 'coords') showPoint(it.coords);
+  else showPlace(it.place);
+}
+
+psInput.addEventListener('input', () => {
+  search.query = psInput.value.trim();
+  search.active = -1;
+  clearTimeout(_psTimer);
+  if (!search.query) {
+    search.local = [];
+    hideSearchResults();
+    return;
+  }
+  renderSearchResults();
+  _psTimer = setTimeout(fetchLocalPlaces, 120);
+});
+psInput.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!search.items.length) return;
+    const dir = e.key === 'ArrowDown' ? 1 : -1;
+    search.active = (search.active + dir + search.items.length) % search.items.length;
+    renderSearchResults();
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const it = search.items[search.active];
+    const coords = parseCoords(search.query);
+    if (it) chooseSearchItem(it);
+    else if (coords) chooseSearchItem({ type: 'coords', coords });
+    else searchOsm();
+  } else if (e.key === 'Escape') {
+    if (!psResults.hidden) hideSearchResults();
+    else psInput.blur();
+    e.preventDefault();
+  }
+});
+psInput.addEventListener('focus', () => {
+  if (search.query) renderSearchResults();
+});
+psResults.addEventListener('mousedown', (e) => {
+  const row = e.target.closest('.ps-item');
+  if (!row) return;
+  e.preventDefault();  // не теряем фокус до выбора
+  chooseSearchItem(search.items[+row.dataset.idx]);
+});
+document.getElementById('ps-clear').addEventListener('click', () => {
+  psInput.value = '';
+  search.query = '';
+  search.local = [];
+  hideSearchResults();
+  clearPlace();
+});
+document.addEventListener('mousedown', (e) => {
+  if (!psBox.contains(e.target)) hideSearchResults();
+});
+
+function ensurePlaceLayers() {
+  if (map.getSource('place-highlight')) {
+    for (const lid of ['place-highlight-fill', 'place-highlight-casing', 'place-highlight-line']) map.moveLayer(lid);
+    return;
+  }
+  map.addSource('place-highlight', { type: 'geojson', data: EMPTY_FC });
+  map.addLayer({
+    id: 'place-highlight-fill', type: 'fill', source: 'place-highlight',
+    paint: { 'fill-color': '#f6c14b', 'fill-opacity': 0.10 },
+  });
+  map.addLayer({
+    id: 'place-highlight-casing', type: 'line', source: 'place-highlight',
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#1a1a1a', 'line-width': 5, 'line-opacity': 0.5 },
+  });
+  map.addLayer({
+    id: 'place-highlight-line', type: 'line', source: 'place-highlight',
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#f6c14b', 'line-width': 2.5 },
+  });
+}
+
+function setPlaceHighlight(geom, pinAt) {
+  ensurePlaceLayers();
+  map.getSource('place-highlight').setData(geom && geom.type !== 'Point'
+    ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: geom }] }
+    : EMPTY_FC);
+  if (search.pin) {
+    search.pin.remove();
+    search.pin = null;
+  }
+  if (pinAt) search.pin = new maplibregl.Marker({ color: '#f6c14b' }).setLngLat(pinAt).addTo(map);
+}
+
+function clearPlace() {
+  placeCard.hidden = true;
+  placeCard.dataset.id = '';
+  if (map.getSource('place-highlight')) setPlaceHighlight(null, null);
+}
+
+function openPlaceCard(id, center, html) {
+  placeCard.dataset.id = id;
+  placeCard.dataset.center = JSON.stringify(center);
+  placeCard.innerHTML = `<span class="pc-close" data-act="close" title="Закрыть">×</span>${html}`;
+  placeCard.hidden = false;
+}
+
+// Отступы для fitBounds: объект не должен прятаться под левой панелью и карточкой.
+function placePadding() {
+  const panel = document.querySelector('.panel');
+  const left = (panel ? panel.getBoundingClientRect().right : 0) + 40;
+  const pad = { top: 200, left, right: 60, bottom: 60 };
+  const c = map.getContainer();
+  return c.clientWidth - left - pad.right > 200 && c.clientHeight - pad.top - pad.bottom > 150
+    ? pad : 40;
+}
+
+const PC_MEASURE_BTN = '<button type="button" data-act="measure">📏 Измерить отсюда</button>';
+
+async function showPlace(p) {
+  const center = p.center || [p.lon, p.lat];
+  const [w, s, e, n] = p.bbox;
+  const isPoint = e - w < 1e-6 && n - s < 1e-6;  // города NE: bbox схлопнут в точку
+  psInput.value = p.name_ru || p.name;
+  search.query = psInput.value;
+  setPlaceHighlight(null, null);
+  if (isPoint) map.flyTo({ center, zoom: Math.max(map.getZoom(), 8) });
+  else map.fitBounds([[w, s], [e, n]], { padding: placePadding(), maxZoom: 12, duration: 1200 });
+
+  const title = p.name_ru || p.name;
+  const alt = p.name_ru && p.name && p.name !== p.name_ru ? p.name : '';
+  const ctx = p.source === 'osm' ? p.display_name.split(', ').slice(1).join(', ') : p.context;
+  const links = [];
+  const [lang, ...rest] = (p.wikipedia || '').split(':');
+  if (rest.length && /^[a-z-]{2,12}$/.test(lang)) {  // тег OSM вида «id:Sumatera Barat»
+    links.push(`<a href="https://${lang}.wikipedia.org/wiki/${encodeURIComponent(rest.join(':').replace(/ /g, '_'))}" target="_blank" rel="noopener">Википедия (${escHtml(lang)})</a>`);
+  }
+  if (p.wikidata) links.push(`<a href="https://www.wikidata.org/wiki/${encodeURIComponent(p.wikidata)}" target="_blank" rel="noopener">Wikidata</a>`);
+  if (p.source === 'osm') {
+    const t = { N: 'node', W: 'way', R: 'relation' }[p.osm_type];
+    links.push(`<a href="https://www.openstreetmap.org/${t}/${p.osm_id}" target="_blank" rel="noopener">OSM</a>`);
+  }
+  const popLabel = p.source === 'osm' ? 'Население (OSM)' : 'Население агломерации (NE)';
+  openPlaceCard(p.id, center, `
+    <h3>${kindIcon(p.kind_ru)} ${escHtml(title)}</h3>
+    ${alt ? `<div class="meta">${escHtml(alt)}</div>` : ''}
+    <div class="meta">${escHtml([p.kind_ru, ctx].filter(Boolean).join(' · '))}</div>
+    ${p.pop ? `<div class="meta">${popLabel}: ${p.pop.toLocaleString('ru-RU')}</div>` : ''}
+    <div class="meta">📌 ${fmtLatLon(center)}</div>
+    <div class="pc-actions">${PC_MEASURE_BTN}<button type="button" data-act="here">🧭 Что здесь сейчас?</button></div>
+    ${links.length ? `<div class="pc-links">${links.join(' · ')}</div>` : ''}
+    <div class="pc-src">${p.source === 'osm' ? '© участники OpenStreetMap (Nominatim)' : 'Natural Earth 10m'}</div>`);
+
+  let geom = null;
+  try {
+    if (p.source === 'ne' && !isPoint) {
+      const r = await fetch(`/places/${encodeURIComponent(p.id)}`);
+      if (r.ok) geom = (await r.json()).geometry;
+    } else if (p.source === 'osm' && p.osm_type !== 'N') {
+      // Допуск упрощения контура ~1/500 размера объекта: страна — грубее, город — детальнее.
+      const tol = Math.min(0.05, Math.max(0.0005, Math.max(e - w, n - s) / 500));
+      const r = await fetch(`/geocode/shape?osm_type=${p.osm_type}&osm_id=${p.osm_id}&tol=${tol.toFixed(4)}`);
+      if (r.ok) geom = (await r.json()).geometry;
+    }
+  } catch {}
+  if (placeCard.dataset.id !== p.id) return;  // пока грузили, выбрали другое
+  setPlaceHighlight(geom, !geom || geom.type === 'Point' ? center : null);
+}
+
+function showPoint(ll) {
+  setPlaceHighlight(null, ll);
+  map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 8) });
+  openPlaceCard(`pt:${ll}`, ll, `
+    <h3>📍 ${fmtLatLon(ll, 5)}</h3>
+    <div class="pc-actions">${PC_MEASURE_BTN}<button type="button" data-act="here">🧭 Что здесь сейчас?</button></div>`);
+}
+
+// «Что здесь сейчас?» — современная адм. принадлежность точки (OSM Nominatim reverse).
+// Каждый уровень иерархии кликабелен: ищет его в OSM и подсвечивает границы.
+async function showWhatIsHere(ll) {
+  const id = `here:${ll}`;
+  setPlaceHighlight(null, ll);
+  openPlaceCard(id, ll, `
+    <h3>🧭 Что здесь сейчас</h3>
+    <div class="meta">📌 ${fmtLatLon(ll)}</div>
+    <div class="meta pc-hier">запрашиваю OpenStreetMap…</div>`);
+  let html;
+  try {
+    const r = await fetch(`/geocode/reverse?lat=${ll[1]}&lon=${ll[0]}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `сервер ответил ${r.status}`);
+    const d = await r.json();
+    html = d.hierarchy.length
+      ? d.hierarchy.map((h, i) => {
+          const q = d.hierarchy.slice(0, i + 1).reverse().map(x => x.name).join(', ');
+          return `<span class="pc-chip" data-act="chip" data-q="${escHtml(q)}" title="${escHtml(h.level)} — показать границы">${escHtml(h.name)}</span>`;
+        }).join(' <span class="pc-sep">›</span> ')
+      : 'вне административных границ (море?)';
+  } catch (err) {
+    html = `<span class="ps-err">OSM недоступен: ${escHtml(err.message)}</span>`;
+  }
+  if (placeCard.dataset.id !== id) return;
+  placeCard.querySelector('.pc-hier').innerHTML = html;
+  placeCard.insertAdjacentHTML('beforeend', `
+    <div class="pc-actions">${PC_MEASURE_BTN}</div>
+    <div class="pc-src">© участники OpenStreetMap (Nominatim)</div>`);
+}
+
+async function geocodeAndShow(q) {
+  try {
+    const res = await geocodeOsm(q);
+    // Предпочитаем границу (relation) точке-центру.
+    const best = res.find(p => p.osm_type === 'R') || res[0];
+    if (best) showPlace(best);
+  } catch {}
+}
+
+placeCard.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const ll = JSON.parse(placeCard.dataset.center || 'null');
+  if (el.dataset.act === 'close') clearPlace();
+  if (el.dataset.act === 'measure' && ll) {
+    clearMeasure();
+    startMeasure(ll);
+  }
+  if (el.dataset.act === 'here' && ll) showWhatIsHere(ll);
+  if (el.dataset.act === 'chip') geocodeAndShow(el.dataset.q);
+});
