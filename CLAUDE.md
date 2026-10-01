@@ -57,7 +57,7 @@ uv run python scripts/run.py --no-browser
 uv run ruff check .
 uv run ruff format .
 
-# Тесты (пока пусто):
+# Тесты (целостность каталогов поселений, endpoints, time_axis):
 uv run pytest
 ```
 
@@ -99,7 +99,7 @@ Toggle «синхронизировать с эпохой» (по умолчан
 ## Conventions
 
 - **Никогда не редактировать `catalog/chronologies.yaml` целиком через Write** — добавлять/менять эпохи через `Edit` поэпохно, чтобы не терять параллельные правки.
-- **Каталог поселений** (`catalog/settlements/<era>.csv`): обязательны хотя бы одно из `source_short` / `source_full` / `wikidata_qid`. Без источника точка не считается курированной.
+- **Каталог поселений** (`catalog/settlements/<era>.csv`): обязательны хотя бы одно из `source_short` / `source_full` / `wikidata_qid`. Без источника точка не считается курированной. Текст с запятой (название, `source_full` вида «— М., 2008») — только в кавычках: иначе колонки сдвигаются, `build_pmtiles_vectors` молча пропускает строку или кладёт год в `wikidata_qid`. `wikidata_qid` — голый `Q123`. После правок — `uv run pytest tests/test_settlements_catalog.py`.
 - **Поле `data_source`** обязательно в каждой записи каталога. Допустимые значения:
   - `academic` — из академического источника (книга/статья), цитата в `source_short`/`source_full`.
   - `wikidata` — из Wikidata SPARQL по QID, `wikidata_qid` обязателен.
