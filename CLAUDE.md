@@ -108,6 +108,7 @@ Toggle «синхронизировать с эпохой» (по умолчан
   - `ai_synthesized` — описание/атрибут составлен Claude, но координаты/даты — из источника. Дополнительно `description_source: ai_synthesized` если описание Claude.
   - `ai_sketch` — AI-эскиз геометрии (полигоны культур, и т. д.). Обязателен `ai_warning`.
   - `ai_sketch_from_sources` — AI-эскиз с цитатой источника. Обязателен `ai_warning`.
+- **Попапы слоёв** — только через `registerClickLayer({group, layers, kind, title, html, swatch?, enabled?})` в `web/app.js`, не через `map.on('click', layerId, …)`: единый диспетчер кликов показывает один попап (радиус 6 px, приоритет точки → линии → полигоны, список при нескольких объектах, «Также здесь» для остальных). `group` уникален — повторная регистрация игнорируется (эскизы при переключении чекбокса не плодят обработчики).
 - **AI-сгенерированные объекты** обязаны иметь `derivation` ∈ `{ai_sketch, ai_sketch_from_sources}` и `ai_warning` с явным текстом. В попапе на фронте предупреждение отображается жёлтой плашкой автоматически, если есть это поле.
 - **Названия файлов слоёв** в `catalog/cultures/`, `catalog/nomadic/`, `catalog/maritime/`, `catalog/settlements/` следуют паттерну `<era_id>*.<ext>`. Pipeline `build_pmtiles_vectors.py` извлекает `era_id` из имени файла и проставляет в `properties.era_id`.
 - **bbox в pipeline'ах** — всегда брать из `pipelines.bbox.BBOX`, не хардкодить координаты в скриптах.

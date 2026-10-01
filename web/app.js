@@ -1327,6 +1327,94 @@ showSatellite?.addEventListener('change', () => {
   }
 });
 
+// ─── Клик по карте: один попап на клик ───
+// Слои с попапами регистрируются через registerClickLayer. Клик собирает объекты
+// всех таких слоёв в радиусе CLICK_RADIUS_PX (в мелкие точки легче попасть) и берёт
+// самый «точный» класс геометрии: точки → линии → полигоны. Один объект — сразу
+// его попап, несколько — список на выбор; объекты остальных классов (AI-ареал под
+// поселением и т. п.) — ссылками «Также здесь». Если не задет ни один слой
+// с попапом — карточка гео-объекта (когда включена «кликабельность»).
+const CLICK_RADIUS_PX = 6;
+const CLICK_LIST_MAX = 12;
+const clickLayers = [];  // { group, layers, kind, title(p), html(p), swatch?(p), enabled?() }
+let clickPopup = null;
+
+function registerClickLayer(spec) {
+  if (!clickLayers.some(s => s.group === spec.group)) clickLayers.push(spec);
+}
+
+function _geomRank(f) {
+  const t = f.geometry?.type || '';
+  if (t.endsWith('Point')) return 0;
+  if (t.endsWith('LineString')) return 1;
+  return 2;
+}
+
+function featuresAtClick(point) {
+  const box = [[point.x - CLICK_RADIUS_PX, point.y - CLICK_RADIUS_PX],
+               [point.x + CLICK_RADIUS_PX, point.y + CLICK_RADIUS_PX]];
+  const items = [];
+  const seen = new Set();
+  for (const spec of clickLayers) {
+    if (spec.enabled && !spec.enabled()) continue;
+    const layers = spec.layers.filter(l => map.getLayer(l));
+    if (!layers.length) continue;
+    for (const f of map.queryRenderedFeatures(box, { layers })) {
+      // Один объект приходит из нескольких тайлов и слоёв (заливка + контур) — склеиваем.
+      const key = spec.group + '|' + (f.id ?? JSON.stringify(f.properties));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const dist = f.geometry.type === 'Point' ? map.project(f.geometry.coordinates).dist(point) : 0;
+      items.push({ spec, p: f.properties || {}, rank: _geomRank(f), dist });
+    }
+  }
+  return items.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+}
+
+function _clickLabel(it) {
+  const sw = it.spec.swatch ? `<span class="culture-tag" style="background:${it.spec.swatch(it.p)}"></span>` : '';
+  return `${sw}${escHtml(it.spec.title(it.p) || '(без названия)')}`;
+}
+
+function showClickPopup(lngLat, items) {
+  const top = items.filter(it => it.rank === items[0].rank);
+  const lower = items.filter(it => it.rank !== items[0].rank);
+  const pick = it => `data-pick="${items.indexOf(it)}"`;
+  const also = lower.length
+    ? `<div class="click-also">Также здесь: ${lower.slice(0, 6).map(it =>
+        `<span class="click-link" ${pick(it)}>${_clickLabel(it)}</span> <span class="click-kind">${it.spec.kind}</span>`
+      ).join(' · ')}</div>`
+    : '';
+  const more = top.length > CLICK_LIST_MAX
+    ? `<div class="click-kind">…и ещё ${top.length - CLICK_LIST_MAX} — приблизьте карту</div>` : '';
+  const initial = top.length === 1
+    ? top[0].spec.html(top[0].p) + also
+    : `<div class="popup-content"><h3>Здесь ${top.length} ${top.length < 5 ? 'объекта' : 'объектов'}</h3>
+        ${top.slice(0, CLICK_LIST_MAX).map(it =>
+          `<div class="click-row" ${pick(it)}>${_clickLabel(it)} <span class="click-kind">${it.spec.kind}</span></div>`
+        ).join('')}${more}</div>${also}`;
+  const el = document.createElement('div');
+  el.innerHTML = initial;
+  el.addEventListener('click', (ev) => {
+    const row = ev.target.closest('[data-pick]');
+    if (row) {
+      const it = items[+row.dataset.pick];
+      el.innerHTML = it.spec.html(it.p) +
+        '<div class="click-also"><span class="click-link" data-back>← назад</span></div>';
+    } else if (ev.target.closest('[data-back]')) {
+      el.innerHTML = initial;
+    }
+  });
+  if (clickPopup) clickPopup.remove();
+  clickPopup = new maplibregl.Popup().setLngLat(lngLat).setDOMContent(el).addTo(map);
+}
+
+map.on('click', (e) => {
+  const items = featuresAtClick(e.point);
+  if (items.length) showClickPopup(e.lngLat, items);
+  else if (geographyClickable) geographyClick(e);
+});
+
 // Описания 14 классов биомов Olson 2001 (через RESOLVE Ecoregions 2017).
 const BIOME_LABELS = {
   1:  'Тропические/субтропические влажные широколистные леса',
@@ -1395,10 +1483,7 @@ showGlottolog.addEventListener('change', () => {
   if (legend) legend.style.display = glottologVisible ? 'block' : 'none';
 });
 
-map.on('click', 'glottolog-languages', (e) => {
-  if (!glottologVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
+function glottologPopupHtml(p) {
   const html = `
     <div class="popup-content">
       <h3>${p.language_name || p.languoid_id} <span class="ds-badge ds-real" title="Glottolog">📖</span></h3>
@@ -1409,17 +1494,20 @@ map.on('click', 'glottolog-languages', (e) => {
       <div class="source"><a href="https://glottolog.org/resource/languoid/id/${p.languoid_id}" target="_blank">Открыть в Glottolog →</a></div>
       <div class="source">Hammarström, Forkel, Haspelmath et al. CC-BY 4.0.</div>
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'glottolog', layers: ['glottolog-languages'], kind: 'язык',
+  enabled: () => glottologVisible,
+  title: p => p.language_name || p.languoid_id,
+  html: glottologPopupHtml,
 });
 map.on('mouseenter', 'glottolog-languages', () => {
   if (glottologVisible) map.getCanvas().style.cursor = 'pointer';
 });
 map.on('mouseleave', 'glottolog-languages', () => map.getCanvas().style.cursor = '');
 
-map.on('click', 'murdock', (e) => {
-  if (!murdockVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
+function murdockPopupHtml(p) {
   const html = `
     <div class="popup-content">
       <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="Murdock 1967 / D-PLACE CC0">📖</span></h3>
@@ -1431,17 +1519,20 @@ map.on('click', 'murdock', (e) => {
       ${p.hraf_link ? `<div class="source"><a href="${p.hraf_link}" target="_blank">HRAF eHRAF →</a></div>` : ''}
       <div class="source">Murdock 1967, Ethnographic Atlas (via D-PLACE, CC0).</div>
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'murdock', layers: ['murdock'], kind: 'народ (Murdock)',
+  enabled: () => murdockVisible,
+  title: p => p.name,
+  html: murdockPopupHtml,
 });
 map.on('mouseenter', 'murdock', () => {
   if (murdockVisible) map.getCanvas().style.cursor = 'pointer';
 });
 map.on('mouseleave', 'murdock', () => map.getCanvas().style.cursor = '');
 
-map.on('click', 'murdock-subsistence', (e) => {
-  if (!murdockSubsVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
+function murdockSubsPopupHtml(p) {
   // Сводка укладов: ранжируем по коду 0..9 убывающе.
   const subsKeys = ['agriculture', 'animal_husbandry', 'fishing', 'hunting', 'gathering'];
   const rows = subsKeys
@@ -1464,17 +1555,20 @@ map.on('click', 'murdock-subsistence', (e) => {
       ${p.hraf_link ? `<div class="source"><a href="${p.hraf_link}" target="_blank">HRAF eHRAF →</a></div>` : ''}
       <div class="source">Murdock 1967, EA001–005 (via D-PLACE, CC0).</div>
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'murdock-subsistence', layers: ['murdock-subsistence'], kind: 'хоз. уклад',
+  enabled: () => murdockSubsVisible,
+  title: p => p.name,
+  html: murdockSubsPopupHtml,
 });
 map.on('mouseenter', 'murdock-subsistence', () => {
   if (murdockSubsVisible) map.getCanvas().style.cursor = 'pointer';
 });
 map.on('mouseleave', 'murdock-subsistence', () => map.getCanvas().style.cursor = '');
 
-map.on('click', 'ethnic-groups-fill', (e) => {
-  if (bgLayer !== 'ethnic') return;
-  const f = e.features[0];
-  const p = f.properties || {};
+function ethnicGroupPopupHtml(p) {
   const html = `
     <div class="popup-content">
       <h3>${p.group || '(без названия)'} <span class="ds-badge ds-real" title="Cederman et al., GeoEPR-2021">📖</span></h3>
@@ -1484,7 +1578,13 @@ map.on('click', 'ethnic-groups-fill', (e) => {
       ${p.type ? `<div class="meta">Тип ареала: ${p.type}</div>` : ''}
       <div class="source">Cederman et al., GeoEPR-2021 (ETH Zürich), CC-BY-NC.</div>
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'ethnic-groups', layers: ['ethnic-groups-fill'], kind: 'этногруппа (GeoEPR)',
+  enabled: () => bgLayer === 'ethnic',
+  title: p => p.group,
+  html: ethnicGroupPopupHtml,
 });
 map.on('mouseenter', 'ethnic-groups-fill', () => {
   if (bgLayer === 'ethnic') map.getCanvas().style.cursor = 'help';
@@ -1498,10 +1598,7 @@ const MINERAL_LABELS = {
   nonmetal:   'неметаллы',
 };
 
-map.on('click', 'minerals', (e) => {
-  if (!mineralsVisible) return;
-  const f = e.features[0];
-  const p = f.properties || {};
+function mineralPopupHtml(p) {
   const html = `
     <div class="popup-content">
       <h3>${p.name || '(без названия)'} <span class="ds-badge ds-real" title="USGS MRDS">📖</span></h3>
@@ -1511,7 +1608,13 @@ map.on('click', 'minerals', (e) => {
       ${(p.country || p.state) ? `<div class="meta">${[p.state, p.country].filter(Boolean).join(', ')}</div>` : ''}
       <div class="source">USGS Mineral Resources Data System (public domain).</div>
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'minerals', layers: ['minerals'], kind: 'месторождение',
+  enabled: () => mineralsVisible,
+  title: p => p.name,
+  html: mineralPopupHtml,
 });
 map.on('mouseenter', 'minerals', () => {
   if (mineralsVisible) map.getCanvas().style.cursor = 'pointer';
@@ -1521,9 +1624,7 @@ map.on('mouseleave', 'minerals', () => map.getCanvas().style.cursor = '');
 // Биомы: попап убран. Информация показывается в климатографе по двойному клику
 // (включая регион, биом + ECO_NAME, рельеф, почву, био-индексы).
 
-map.on('click', 'osm-historic', (e) => {
-  const f = e.features[0];
-  const p = f.properties || {};
+function osmHistoricPopupHtml(p) {
   const name = p.name_ru || p.name || '(без названия)';
   const typeLabel = p.historic === 'fort' ? 'Крепость / городище' : 'Археологический памятник';
   const wikiUrl = (p.wikidata)
@@ -1540,7 +1641,12 @@ map.on('click', 'osm-historic', (e) => {
       ${p.description ? `<div>${p.description}</div>` : ''}
       ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank" rel="noopener">Открыть в Wikipedia →</a></div>` : ''}
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'osm-historic', layers: ['osm-historic'], kind: 'памятник (OSM)',
+  title: p => p.name_ru || p.name,
+  html: osmHistoricPopupHtml,
 });
 map.on('mouseenter', 'osm-historic', () => map.getCanvas().style.cursor = 'pointer');
 map.on('mouseleave', 'osm-historic', () => map.getCanvas().style.cursor = '');
@@ -1720,19 +1826,11 @@ function geographyPopup(e, picked) {
   el.style.display = '';
 }
 
-// Единый click-обработчик: ищет все features под курсором среди гео-слоёв,
-// выбирает самый "specific" (с наименьшим bbox) — чтобы вложенные полигоны
-// (Малый Кавказ внутри Кавказа) перекрывали родительский.
-map.on('click', (e) => {
-  if (!geographyClickable) return;
-  // Сначала проверяем, был ли клик по поселению/AI/кочевьям — там свои handlers,
-  // дадим им сработать и не перебиваем.
-  const priorityLayers = ['settlements', 'osm-historic', 'ai-polygon-fill',
-                          'nomadic-summer', 'nomadic-winter',
-                          'nomadic-seasonal-route', 'nomadic-directional-route'];
-  const priorityHits = map.queryRenderedFeatures(e.point, { layers: priorityLayers.filter(l => map.getLayer(l)) });
-  if (priorityHits.length) return;
-
+// Клик по гео-объекту (когда включена «кликабельность»): ищет все features под
+// курсором среди гео-слоёв, выбирает самый "specific" (с наименьшим bbox) — чтобы
+// вложенные полигоны (Малый Кавказ внутри Кавказа) перекрывали родительский.
+// Вызывается общим диспетчером кликов, только если не задет ни один слой с попапом.
+function geographyClick(e) {
   const layers = GEOGRAPHY_CLICK_LAYERS.filter(l => map.getLayer(l));
   const hits = map.queryRenderedFeatures(e.point, { layers });
   if (!hits.length) return;
@@ -1747,7 +1845,7 @@ map.on('click', (e) => {
     }
   }
   geographyPopup(e, best);
-});
+}
 
 // Курсор pointer при наведении на гео-объект (когда clickable включён)
 for (const lid of GEOGRAPHY_CLICK_LAYERS) {
@@ -1783,9 +1881,7 @@ function dataSourceBadge(src) {
   return `<span class="${cls}" title="${b.label}">${b.icon}</span>`;
 }
 
-map.on('click', 'settlements', (e) => {
-  const f = e.features[0];
-  const p = f.properties;
+function settlementPopupHtml(p) {
   const c = colorOf(p.culture_id);
   const qid = (p.wikidata_qid || '').replace(/[\[\]']/g, '').trim(); // чистим лишние [' '] из старого формата
   const wikiUrl = qid ? `https://www.wikidata.org/wiki/${qid}` : null;
@@ -1802,12 +1898,16 @@ map.on('click', 'settlements', (e) => {
       ${wikiUrl ? `<div class="source"><a href="${wikiUrl}" target="_blank">${qid}</a></div>` : ''}
       ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'settlements', layers: ['settlements'], kind: 'поселение',
+  title: p => p.name_ru || p.name,
+  swatch: p => `rgb(${colorOf(p.culture_id).rgb})`,
+  html: settlementPopupHtml,
 });
 
-map.on('click', 'ai-polygon-fill', (e) => {
-  const f = e.features[0];
-  const p = f.properties;
+function aiPolygonPopupHtml(p) {
   const html = `
     <div class="popup-content">
       <h3>${p.name_ru || p.culture_id}</h3>
@@ -1815,12 +1915,16 @@ map.on('click', 'ai-polygon-fill', (e) => {
       ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
       ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'ai-polygons', layers: ['ai-polygon-fill'], kind: 'AI-ареал',
+  title: p => p.name_ru || p.culture_id,
+  swatch: p => `rgb(${colorOf(p.culture_id).rgb})`,
+  html: aiPolygonPopupHtml,
 });
 
-function nomadicPopup(e) {
-  const f = e.features[0];
-  const p = f.properties;
+function nomadicPopupHtml(p) {
   const c = colorOf(p.culture_id);
   const layerLabel = {
     summer_pasture: '🌻 летние пастбища',
@@ -1840,18 +1944,23 @@ function nomadicPopup(e) {
       ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
       ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
 }
+registerClickLayer({
+  group: 'nomadic',
+  layers: ['nomadic-summer', 'nomadic-winter', 'nomadic-seasonal-route', 'nomadic-directional-route'],
+  kind: 'кочевья',
+  title: p => p.name_ru || p.culture_id,
+  swatch: p => `rgb(${colorOf(p.culture_id).rgb})`,
+  html: nomadicPopupHtml,
+});
 for (const lid of ['nomadic-summer', 'nomadic-winter',
                    'nomadic-seasonal-route', 'nomadic-directional-route']) {
-  map.on('click', lid, nomadicPopup);
   map.on('mouseenter', lid, () => map.getCanvas().style.cursor = 'help');
   map.on('mouseleave', lid, () => map.getCanvas().style.cursor = '');
 }
 
-map.on('click', 'maritime-route', (e) => {
-  const f = e.features[0];
-  const p = f.properties || {};
+function maritimePopupHtml(p) {
   const layerLabel = MARITIME_LABELS[p.maritime_layer] || p.maritime_layer || '';
   const html = `
     <div class="popup-content">
@@ -1863,7 +1972,12 @@ map.on('click', 'maritime-route', (e) => {
       ${p.description_ru ? `<div>${p.description_ru}</div>` : ''}
       ${p.source_short ? `<div class="source">Тематические работы: ${p.source_short}</div>` : ''}
     </div>`;
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+  return html;
+}
+registerClickLayer({
+  group: 'maritime', layers: ['maritime-route'], kind: 'морской путь',
+  title: p => p.name_ru || p.route_id,
+  html: maritimePopupHtml,
 });
 map.on('mouseenter', 'maritime-route', () => map.getCanvas().style.cursor = 'pointer');
 map.on('mouseleave', 'maritime-route', () => map.getCanvas().style.cursor = '');
@@ -3039,23 +3153,23 @@ async function toggleSketch(file, sid, color, on) {
     });
   }
 
-  // Click → попап с properties.
-  for (const lid of [sid + '-fill', sid + '-circle', sid + '-line']) {
-    if (!map.getLayer(lid)) continue;
-    map.on('click', lid, (e) => {
-      const p = e.features[0]?.properties || {};
+  // Click → попап с properties. Регистрируется один раз на эскиз (повторное
+  // включение чекбокса не плодит обработчики).
+  registerClickLayer({
+    group: sid, layers: [sid + '-circle', sid + '-line', sid + '-fill'], kind: 'эскиз',
+    title: p => p.name || file,
+    html: (p) => {
       const dateLine = (Number.isFinite(+p.date_start) && Number.isFinite(+p.date_end))
         ? `<div class="muted" style="font-size:11px;">${_yearLabel(+p.date_start)} — ${_yearLabel(+p.date_end)}</div>` : '';
-      const html = `<div class="popup-content">
+      return `<div class="popup-content">
         <h3>${p.name || file}</h3>
         ${dateLine}
         ${p.description ? `<div>${p.description}</div>` : ''}
         ${p.ai_warning ? `<div class="ai-warning">⚠ ${p.ai_warning}</div>` : ''}
         ${p.source_short ? `<div class="source">${p.source_short}</div>` : ''}
       </div>`;
-      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
-    });
-  }
+    },
+  });
 }
 
 // ─── 12. Линейка: расстояние по дуге большого круга, дни пути, профиль высот ───
