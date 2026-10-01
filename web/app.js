@@ -1794,7 +1794,7 @@ map.on('click', 'settlements', (e) => {
       <h3>${p.name_ru || p.name || '(без названия)'} ${dataSourceBadge(p.data_source)}</h3>
       <div class="meta">
         <span class="culture-tag" style="background:rgb(${c.rgb})"></span>
-        ${c.label}${region ? ` · ${region.name_ru}` : ''}
+        ${c.label}
       </div>
       <div class="meta">${formatYear(+p.date_start)} — ${formatYear(+p.date_end)}</div>
       ${p.pop_estimate ? `<div class="meta">Население: ~${p.pop_estimate} (${p.pop_estimate_quality || 'estimate'})</div>` : ''}
